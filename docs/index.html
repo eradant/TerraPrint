@@ -2712,10 +2712,13 @@ const MapModule = {
     // Satellite imagery base layer — kept in sync with the colour-extraction source.
     setBaseImagery(currentImagerySource);
 
-    // Place-name & boundary labels on top so the satellite view stays legible
-    labelLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; <a href="https://carto.com/">CARTO</a>',
+    // Place-name & boundary labels on top so the satellite view stays legible. Esri's reference
+    // overlay is keyless and made for imagery. (CARTO's voyager_only_labels, used before, began
+    // serving an "API KEY REQUIRED" watermark on every tile in late 2026.)
+    labelLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Labels &copy; <a href="https://www.esri.com/">Esri</a>',
       maxZoom: 19,
+      maxNativeZoom: 18,
     }).addTo(map);
 
     drawnItems = L.featureGroup().addTo(map);
