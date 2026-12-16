@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -24,37 +24,37 @@
      once instead of needing a rewrite. ── */
 
   /* Ground and surface */
-  --bg:         #161826;                 /* app ground — the shell behind everything */
-  --bg-deep:    #12141f;                 /* top bar, tray-less chrome */
-  --bg-well:    #0f1017;                 /* wells: 3D viewport, paint canvas, poster desk */
-  --surface:    #1a1c28;                 /* panels, trays, drawers, dialogs */
-  --surface-2:  #232532;                 /* inputs, chips, secondary rows, icon buttons */
-  --line:       #3f424d;                 /* interactive borders */
-  --line-soft:  #292b31;                 /* structural dividers, panel edges, disabled borders */
+  --bg:         #0B0C0E;                 /* app ground — the shell behind everything */
+  --bg-deep:    #121418;                 /* top bar, tray-less chrome */
+  --bg-well:    #0F1114;                 /* wells: 3D viewport, paint canvas, poster desk */
+  --surface:    #15171A;                 /* panels, trays, drawers, dialogs */
+  --surface-2:  #1A1D21;                 /* inputs, chips, secondary rows, icon buttons */
+  --line:       #2E333A;                 /* interactive borders */
+  --line-soft:  #23272D;                 /* structural dividers, panel edges, disabled borders */
 
   /* Ink */
-  --text:    #e9e9ed;                    /* primary text, values */
-  --text-2:  #b2b6ca;                    /* control labels */
-  --text-3:  #9397ab;                    /* body copy, secondary labels */
-  --text-4:  #75798c;                    /* captions, units, mono annotations, kickers */
-  --text-5:  #595d6c;                    /* disabled text, empty-state strokes */
-  --text-btn: #cfd3e5;                   /* secondary button label */
+  --text:    #E7E9EC;                    /* primary text, values */
+  --text-2:  #C9CED5;                    /* control labels */
+  --text-3:  #A3AAB4;                    /* body copy, secondary labels */
+  --text-4:  #8B939E;                    /* captions, units, mono annotations, kickers */
+  --text-5:  #5E656F;                    /* disabled text, empty-state strokes */
+  --text-btn: #E7E9EC;                   /* secondary button label */
 
   /* Accent — carried as LINE and GLOW, never as a flood. The only accent fills in the
      whole design are the active segmented option, the selected radio row, the active
      All-settings button, and toggle tracks. */
-  --accent:        #9184d9;              /* primary-action borders, slider fills, active tab, brand */
-  --accent-bright: #b5abfc;              /* accent text, slider thumbs, active icons */
-  --accent-text:   #d2cefd;              /* text on an accent-tinted fill */
-  --accent-tint:   #2b2741;              /* tinted fill for selected rows / active chips */
-  --accent-tint-hover: #2f2b48;          /* the same fill, one step up, on hover */
-  --accent-line:   #5d5294;              /* quieter accent border */
-  --accent-glow:   0 0 8px rgba(145,132,217,0.6);
+  --accent:        #FF7A2F;              /* primary-action borders, slider fills, active tab, brand */
+  --accent-bright: #FF8A3D;              /* accent text, slider thumbs, active icons */
+  --accent-text:   #FFB98A;              /* text on an accent-tinted fill */
+  --accent-tint:   #2A1A10;              /* tinted fill for selected rows / active chips */
+  --accent-tint-hover: #33200F;          /* the same fill, one step up, on hover */
+  --accent-line:   #6A3A1C;              /* quieter accent border */
+  --accent-glow:   0 0 0 3px rgba(255,122,47,0.18);
 
   --danger:  #e5705f;
   --danger-line: rgba(229,112,95,0.45);
-  --warning: #d6a24a;
-  --success: #6fb08a;
+  --warning: #E0B341;
+  --success: #3FB27F;
 
   /* Print-DATA colors are NOT theme colors — real filament hexes. They survive the reskin. */
   --topo-water:    #2d6abf;
@@ -68,30 +68,34 @@
   --bnd-wild:   #7a6bb0;
 
   /* Geometry — the 999px control pill and the 24px card are gone. */
-  --radius:    8px;                      /* buttons, inputs, chips, tiles, icon buttons */
-  --radius-md: 8px;
-  --radius-lg: 10px;                     /* rows, format options, viewport wells */
-  --radius-xl: 14px;                     /* dialogs, cards */
+  --radius:    4px;                      /* buttons, inputs, chips, tiles, icon buttons */
+  --radius-md: 4px;
+  --radius-lg: 4px;                     /* rows, format options, viewport wells */
+  --radius-xl: 6px;                     /* dialogs, cards */
 
   /* Elevation — on a dark ground, an edge plus ambient darkness. Never stacked shadows. */
   --edge:       0 0 0 1px var(--line);
   --shadow-sm:  0 0 0 1px var(--line);
-  --shadow-md:  0 0 0 1px #595d6c, 0 16px 40px rgba(0,0,0,0.65);
-  --shadow-lg:  0 0 0 1px #595d6c, 0 24px 60px rgba(0,0,0,0.6);
+  --shadow-md:  0 0 0 1px #3A4048, 0 16px 40px rgba(0,0,0,0.65);
+  --shadow-lg:  0 0 0 1px #3A4048, 0 24px 60px rgba(0,0,0,0.6);
   --shadow-drawer: -1px 0 0 var(--line), -24px 0 60px rgba(0,0,0,0.5);
   /* Rings a filament hex against whatever surface it lands on. Data, so it never re-themes. */
   --swatch-ring: inset 0 0 0 1px rgba(0,0,0,0.35);
 
   --ease-mech: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --surface-hover: #1E2126;
+  --on-accent-fill: #160A02;
   --font-heading: "Inter", -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body:    "Inter", -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
   /* ── Legacy aliases: names the rest of this stylesheet and the JS still reference. ── */
   --face:        var(--surface);
   --face-deep:   var(--bg-deep);
   --bg-surface:  var(--surface-2);
-  --bg-hover:    #2a2c3a;
+  --bg-hover:    #1E2126;
   --sepia:       var(--text-4);
   --sepia-lit:   var(--text-3);
   --hairline:    var(--line-soft);
@@ -103,8 +107,8 @@
   --text-muted:     var(--text-4);
   --placeholder:    var(--text-4);
   --accent-fill:        transparent;     /* primary buttons are a border, not a flood */
-  --accent-fill-hover:  rgba(145,132,217,0.12);
-  --accent-fill-active: rgba(145,132,217,0.20);
+  --accent-fill-hover:  rgba(255,122,47,0.12);
+  --accent-fill-active: rgba(255,122,47,0.20);
   --accent-hover: var(--accent-bright);
   --accent-ink:   var(--accent-bright);
   --on-accent:    var(--accent-bright);
@@ -129,7 +133,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-::selection { background: rgba(145,132,217,0.28); color: var(--text); }
+::selection { background: rgba(255,122,47,0.28); color: var(--text); }
 
 /* ── The fading rule: a Nocturne signature on every divider that spans a full frame.
    48px inset across the app frame, 16–24px inside panels (matching their own padding). ── */
@@ -157,74 +161,6 @@ body {
   border-radius: 6px; padding: 4px 8px; white-space: nowrap;
 }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-
-/* ─── Top bar ─── */
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px;
-  height: 44px;
-  background: var(--bg-deep);
-  flex-shrink: 0;
-  z-index: 1000;
-  position: relative;
-}
-header .logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  /* This is the document's h1; reset the UA margin and weight so it stays a wordmark. */
-  margin: 0;
-  font-weight: 500;
-  font-family: var(--font-heading);
-  font-size: 14px;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-header .brand-mark { color: var(--accent); display: grid; place-items: center; flex-shrink: 0; }
-header .bar-divider { width: 1px; height: 16px; background: var(--line); flex: none; }
-/* Status LED: idle → working (accent blink) → ok / err. Reduced-motion turns the blink into
-   steady-on via the global animation override. */
-#status-led {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-5);
-  flex-shrink: 0;
-  transition: background 180ms var(--ease-mech), box-shadow 180ms var(--ease-mech);
-}
-#status-led.working { background: var(--accent); box-shadow: var(--accent-glow); animation: led-blink 0.9s steps(2, jump-none) infinite; }
-#status-led.ok  { background: var(--success); }
-#status-led.err { background: var(--danger); }
-@keyframes led-blink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
-#context-tag { font-family: var(--mono); font-size: 11px; color: var(--text-4); white-space: nowrap; }
-header .header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-/* Place search lives in the top bar — it is the first thing the empty state asks for. */
-#search-input {
-  width: 200px; flex: none;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 5px 10px;
-  color: var(--text);
-  font: 400 12px var(--font-body);
-  outline: none;
-  transition: border-color 140ms var(--ease-mech);
-}
-#search-input:hover { border-color: var(--text-4); }
-body.no-selection #search-input { width: 280px; border-color: var(--accent); }
-
-/* ─── Bench: map half beside model half, separated by a 1px line the gap paints itself ─── */
-.app-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 1px;
-  background: var(--line-soft);
-  position: relative;
-}
-.half { flex: 1; min-width: 0; position: relative; }
 
 /* ─── Model half ─── */
 #model-half { background: var(--bg-well); }
@@ -279,74 +215,6 @@ body.rebuilding #model-progress { display: block; animation: rebuild-sweep 1.1s 
 /* Model half expanded to the whole bench (the old fullscreen preview). */
 body.model-full .half-map { display: none; }
 body.model-full .app-body { gap: 0; }
-
-/* ─── Bottom tray: six knobs that change the print ─── */
-#tray {
-  height: 186px; flex: none;
-  background: var(--surface);
-  display: flex; flex-direction: column;
-  transition: opacity 140ms var(--ease-mech);
-}
-body.no-selection #tray { opacity: 0.45; pointer-events: none; }
-.tray-tabs { display: flex; align-items: center; padding: 0 16px; height: 38px; flex: none; }
-.tray-tab {
-  padding: 0 12px; height: 38px;
-  display: grid; place-items: center;
-  font: 500 11.5px var(--font-body); color: var(--text-3);
-  background: transparent; border: none; cursor: pointer;
-  transition: color 120ms var(--ease-mech), box-shadow 140ms ease-out;
-}
-.tray-tab:hover { color: var(--text-2); }
-.tray-tab.active { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-.tray-hint { margin-left: auto; font-size: 10.5px; color: var(--text-4); }
-.tray-panes { flex: 1; min-height: 0; overflow-y: auto; }
-.tray-pane { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 34px; padding: 16px 16px; }
-.tray-pane.active { display: grid; }
-.tray-cell { min-width: 0; display: flex; flex-direction: column; gap: 9px; }
-.tray-more { align-self: flex-start; font-size: 10.5px; color: var(--text-4); }
-
-/* ─── Model tray, alternate ii: value first, one row per knob ───
-   Reads like an instrument panel — the values align in one scannable column at the left, so
-   "what is this set to" is one glance rather than three columns scanned to their right edges.
-   Alternates i (three columns) and iii (a 46px strip) are specified in the handoff; this is
-   the recommended one, and the only one that holds all six knobs inside 186px. */
-#pane-model.active { display: flex; padding: 0; gap: 0; }
-.knob-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 6px 0; }
-.knob-row { display: flex; align-items: center; gap: 14px; padding: 3px 16px; }
-.knob-row .kr-val   { font-family: var(--mono); font-size: 15px; color: var(--text); width: 80px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
-.knob-row .kr-unit  { font-size: 10.5px; color: var(--text-4); width: 26px; flex: none; }
-.knob-row .kr-label { font: 500 11px var(--font-body); color: var(--text-2); width: 150px; flex: none; }
-.knob-row input[type="range"] { flex: 1; min-width: 60px; }
-.knob-row .kr-cap   { font-size: 10px; line-height: 1.25; color: var(--text-4); width: 150px; flex: none; }
-.tray-side {
-  width: 230px; flex: none;
-  border-left: 1px solid var(--line-soft);
-  padding: 12px 16px;
-  display: flex; flex-direction: column; gap: 8px;
-}
-
-/* ─── All settings drawer ─── */
-#drawer-scrim {
-  position: fixed; inset: 44px 0 0 0; z-index: 1400;
-  background: rgba(14,15,24,0.62);
-  display: none;
-}
-body.drawer-open #drawer-scrim { display: block; }
-.panel {
-  position: fixed;
-  top: 44px; right: 0; bottom: 0;
-  width: 452px; max-width: 100vw;
-  z-index: 1450;
-  background: var(--surface);
-  box-shadow: var(--shadow-drawer);
-  display: none;
-  flex-direction: column;
-}
-body.drawer-open .panel { display: flex; animation: drawer-in 180ms var(--ease-mech); }
-@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-.drawer-head { flex: none; padding: 16px 20px 13px; display: flex; align-items: flex-start; gap: 12px; }
-.drawer-head h2 { margin: 0; font: 500 17px var(--font-body); letter-spacing: -0.015em; color: var(--text); }
-.drawer-head p  { margin: 5px 0 0; font: 400 11.5px/1.5 var(--font-body); color: var(--text-3); }
 .icon-btn {
   width: 26px; height: 26px; flex: none; padding: 0;
   border: 1px solid var(--line); border-radius: var(--radius);
@@ -355,26 +223,222 @@ body.drawer-open .panel { display: flex; animation: drawer-in 180ms var(--ease-m
   transition: border-color 120ms var(--ease-mech), color 120ms var(--ease-mech);
 }
 .icon-btn:hover { border-color: var(--text-4); color: var(--text); }
-.drawer-body {
-  flex: 1; min-height: 0;
-  overflow-y: auto; overflow-x: hidden;
-  padding: 16px 20px;
-  display: flex; flex-direction: column; gap: 17px;
+/* ═══ WORKBENCH SHELL ═══════════════════════════════════════════════════════════════
+   Header · rail · inspector · split workspace · status bar. Slicer-grade: solid graphite
+   surfaces, 1px edges, one orange for action, mono numerals, motion only where it explains. */
+
+header#topbar {
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 12px 0 14px; height: 48px; flex: none;
+  background: var(--bg-deep); border-bottom: 1px solid var(--line-soft);
+  position: relative; z-index: 1000;
 }
-.drawer-body::-webkit-scrollbar { width: 3px; }
-.drawer-body::-webkit-scrollbar-track { background: transparent; }
-.drawer-body::-webkit-scrollbar-thumb { background: var(--line); }
-.drawer-foot {
-  flex: none; padding: 12px 20px 14px;
-  display: flex; align-items: center; gap: 9px;
-  box-shadow: 0 -1px 0 var(--line-soft);
+header .logo {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  font: 600 14px var(--font-heading); letter-spacing: 0.01em; color: var(--text);
 }
-#drawer-pending { flex: 1; font-size: 10.5px; color: var(--text-4); }
-/* The open All-settings button is one of the four accent FILLS the system allows — it has to
-   stay legible above the scrim as the thing you press again to get out. */
-#btn-drawer.is-active, #btn-drawer.is-active:hover {
-  background: var(--accent); border-color: var(--accent); color: var(--bg);
+header .brand-mark { color: var(--accent); display: grid; place-items: center; flex-shrink: 0; }
+header .bar-divider { width: 1px; height: 18px; background: var(--line); flex: none; }
+.search-box {
+  flex: 1; max-width: 440px; margin: 0;
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--text-4); font-weight: 400; cursor: text;
+  transition: border-color 140ms var(--ease-mech);
 }
+.search-box:hover { border-color: var(--text-5); }
+.search-box:focus-within { border-color: var(--accent); }
+body.no-selection .search-box { border-color: var(--accent-line); }
+#search-input { flex: 1; min-width: 0; background: none; border: 0; padding: 0; color: var(--text); font: 400 13px var(--font-body); outline: none; }
+kbd {
+  font-family: var(--mono); font-size: 11px; color: var(--text-3);
+  border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; line-height: 16px;
+}
+header .header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.seg-view { background: var(--bg); padding: 2px; border-radius: var(--radius); }
+.seg-view button { padding: 4px 12px; font-size: 12px; border-radius: 3px; }
+.seg-view button + button { border-left: 0; }
+.btn-icon { width: 32px; padding: 6px 0; }
+#btn-generate { min-width: 136px; }
+body.mesh-stale #btn-generate { animation: gen-nudge 2.4s var(--ease-out) infinite; }
+@keyframes gen-nudge { 0%, 70%, 100% { box-shadow: 0 0 0 0 rgba(255,122,47,0); } 35% { box-shadow: 0 0 0 4px rgba(255,122,47,0.22); } }
+
+.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 52px 352px minmax(0, 1fr); }
+
+/* ─── Rail ─── */
+#rail {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0;
+  background: var(--bg-deep); border-right: 1px solid var(--line-soft);
+}
+.rail-btn {
+  width: 40px; height: 40px; position: relative;
+  display: grid; place-items: center; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text-4); cursor: pointer;
+  transition: background 160ms var(--ease-mech), color 160ms var(--ease-mech);
+}
+.rail-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rail-btn:hover { color: var(--text-2); background: var(--surface); }
+.rail-btn.active { color: var(--text); background: var(--surface-2); }
+.rail-btn::before {
+  content: ''; position: absolute; left: -6px; top: 10px; bottom: 10px; width: 2px;
+  background: var(--accent); transform: scaleY(0); transition: transform 380ms var(--ease-spring);
+}
+.rail-btn.active::before { transform: scaleY(1); }
+.rail-btn .rail-dot { position: absolute; right: 7px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+/* ─── Inspector ─── */
+.panel#side-panel {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--surface); border-right: 1px solid var(--line-soft);
+}
+.insp-head { flex: none; padding: 12px 14px 10px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 10px; }
+.insp-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#insp-title { font: 600 11px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+#insp-count { font-size: 11px; color: var(--text-4); }
+#insp-filter { height: 30px; padding: 0 10px; font-size: 12px; background: var(--bg-well); }
+.insp-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.insp-scroll::-webkit-scrollbar { width: 6px; }
+.insp-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+.insp-group { border-bottom: 1px solid var(--line-soft); }
+.insp-group[hidden] { display: none; }
+.ig-head { display: flex; align-items: center; }
+.ig-toggle {
+  flex: 1; min-width: 0; height: 38px; padding: 0 14px;
+  display: flex; align-items: center; gap: 10px;
+  background: transparent; border: 0; color: var(--text); text-align: left; cursor: pointer;
+  font: 600 13px var(--font-body);
+}
+.ig-toggle:hover { background: var(--surface-hover); }
+.ig-chev { width: 10px; height: 10px; flex: none; transition: transform 320ms var(--ease-spring);
+  background: linear-gradient(var(--text-4), var(--text-4)) no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5 6.5 5 3 8.5' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5 6.5 5 3 8.5' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(90deg); }
+.insp-group.collapsed .ig-chev { transform: rotate(0deg); }
+.ig-label { flex: none; }
+.ig-sum { flex: 1; min-width: 0; text-align: right; font: 400 11px var(--mono); color: var(--text-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-reset {
+  flex: none; height: 22px; margin-right: 10px; padding: 0 8px;
+  border: 1px solid var(--accent-line); border-radius: 3px; background: var(--accent-tint);
+  color: var(--accent-bright); font: 500 11px var(--font-body); cursor: pointer; white-space: nowrap;
+}
+.ig-reset:hover { border-color: var(--accent); }
+.ig-body { padding: 2px 14px 14px; display: flex; flex-direction: column; gap: 2px; }
+.insp-group.collapsed .ig-body { display: none; }
+.insp-empty { padding: 24px 14px; color: var(--text-3); font-size: 12px; }
+.insp-foot {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px;
+  border-top: 1px solid var(--line-soft); background: var(--bg-deep);
+}
+#drawer-pending { flex: 1; font-size: 11px; color: var(--text-4); }
+
+/* One property per line: label · control · value, with an optional consequence below. */
+.prop {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr) 70px;
+  align-items: center; column-gap: 10px; min-height: 32px;
+}
+.prop > label, .prop > .prop-label { margin: 0; font: 400 12px var(--font-body); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prop .pv {
+  display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 24px; padding: 0 7px;
+  background: var(--bg-well); border: 1px solid var(--line-soft); border-radius: 3px;
+  font-family: var(--mono); font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.prop .pv i { font-style: normal; color: var(--text-4); font-size: 11px; }
+.prop .cap { grid-column: 2 / -1; margin: -4px 0 4px; font-size: 11px; line-height: 1.35; color: var(--text-4); min-height: 0; }
+.prop .cap:empty { display: none; }
+.prop.prop-tgl { grid-template-columns: minmax(0, 1fr) auto auto; }
+.prop .note { font-family: var(--mono); font-size: 11px; color: var(--text-4); white-space: nowrap; }
+.prop.prop-seg { grid-template-columns: 104px minmax(0, 1fr); }
+.prop .seg button { padding: 4px 4px; }
+
+/* Legacy groups inside the inspector take the same label | control rhythm. */
+.panel .input-group:has(> input:not([type="checkbox"])),
+.panel .input-group:has(> select),
+.panel .input-group:has(> .range-row) {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; column-gap: 10px;
+  margin: 0; min-height: 32px;
+}
+.panel .input-group > label { margin: 0; font: 400 12px var(--font-body); color: var(--text-2); }
+.panel label .hint { display: none; }
+.panel label.has-tip { text-decoration: underline dotted var(--text-5); text-underline-offset: 3px; cursor: help; }
+.panel .range-row { margin: 0; }
+.panel .input-group > input, .panel .input-group > select { height: 26px; padding-top: 0; padding-bottom: 0; }
+.panel .input-row { margin: 6px 0; }
+.panel .btn-row { margin-top: 6px; }
+.panel .btn-block { margin-top: 6px; }
+.panel .sub-head { margin: 12px 0 6px; padding-top: 10px; }
+.panel .sub-fold-head { padding: 9px 0; font-size: 12px; }
+.panel p.knob-cap, .panel .ig-body > p { font-size: 11px; color: var(--text-4); margin: 2px 0 4px; line-height: 1.45; }
+.panel .threshold-row { min-height: 30px; }
+.panel input[type="color"] { width: 24px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* Filtering: only matching rows show; prose, sub-heads and buttons step aside. */
+.filtering .f-hide { display: none !important; }
+.filtering .ig-body > :is(p, .sub-head, .btn, .btn-row, .frame-grid) { display: none; }
+.filtering .sub-fold.collapsed .sub-fold-body { display: block; }
+
+/* Entrance: rows rise in a short stagger when a group opens (anime.js-style), never on idle. */
+.insp-group.anim .ig-body > * { animation: rise-in 420ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ─── Workspace ─── */
+.app-body { display: flex; min-width: 0; min-height: 0; position: relative; background: var(--bg-well); }
+.half { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; }
+.half-map { flex-grow: var(--split, 50); }
+#model-half { flex-grow: calc(100 - var(--split, 50)); background: var(--bg-well); }
+.pane-bar {
+  flex: none; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px;
+  background: var(--bg-deep); border-bottom: 1px solid var(--line-soft); position: relative; z-index: 800;
+}
+.pane-title { font: 600 11px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.pane-body { flex: 1; min-height: 0; position: relative; }
+.vp-badge { position: static; font: 400 11px var(--mono); letter-spacing: 0; text-transform: none; color: var(--text-4); background: none; border: 0; padding: 0; }
+#quad-toggle { margin-left: auto; }
+.stale-tag { display: none; font: 400 11px var(--mono); color: var(--warning); }
+body.mesh-stale .stale-tag { display: inline; }
+#split-handle {
+  flex: none; width: 5px; cursor: col-resize; position: relative; z-index: 900;
+  background: var(--bg); border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft);
+}
+#split-handle::after { content: ''; position: absolute; left: 1px; top: 50%; width: 1px; height: 28px; margin-top: -14px; background: var(--text-5); transition: height 200ms var(--ease-spring), margin 200ms var(--ease-spring), background 120ms; }
+#split-handle:hover::after, #split-handle.dragging::after { height: 56px; margin-top: -28px; background: var(--accent); }
+body.view-map #model-half, body.view-map #split-handle,
+body.view-model .half-map, body.view-model #split-handle,
+body.model-full .half-map, body.model-full #split-handle { display: none; }
+body.splitting { cursor: col-resize; user-select: none; }
+body.splitting iframe, body.splitting canvas, body.splitting #map { pointer-events: none; }
+
+.vp-buttons { position: static; display: flex; flex-direction: row; gap: 4px; margin-left: auto; }
+.vp-btn { width: 26px; height: 26px; }
+.vp-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+#model-empty .me-steps { list-style: none; margin: 18px auto 0; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; max-width: 280px; }
+#model-empty .me-steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--text-4); animation: rise-in 500ms var(--ease-out) both; }
+#model-empty .me-steps li:nth-child(2) { animation-delay: 80ms; } #model-empty .me-steps li:nth-child(3) { animation-delay: 160ms; }
+#model-empty .me-steps b { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 3px; background: var(--surface-2); color: var(--text-3); font: 500 11px var(--mono); }
+body.no-selection #model-empty .me-steps li.on b { background: var(--accent); color: var(--on-accent-fill); }
+body.no-selection #model-empty .me-steps li.on { color: var(--text-2); }
+body:not(.no-selection) #model-empty .me-steps li:nth-child(2) b { background: var(--accent); color: var(--on-accent-fill); }
+body:not(.no-selection) #model-empty .me-steps li:nth-child(2) { color: var(--text-2); }
+
+#ledger {
+  left: 12px; right: 12px; bottom: 12px; padding: 10px 12px;
+  background: rgba(21,23,26,0.94); border: 1px solid var(--line); border-radius: var(--radius);
+  align-items: center;
+}
+
+/* ─── Status bar ─── */
+#statusbar {
+  flex: none; height: 28px; display: flex; align-items: center; gap: 20px; padding: 0 14px;
+  background: var(--bg-deep); border-top: 1px solid var(--line-soft);
+  font: 400 11px var(--mono); color: var(--text-4); white-space: nowrap; overflow: hidden;
+}
+.sb-led { display: flex; align-items: center; gap: 7px; color: var(--text-3); }
+#context-tag { font-size: 11px; }
+.sb-stale { display: none; color: var(--warning); }
+body.mesh-stale .sb-stale { display: inline; }
+.sb-right { margin-left: auto; color: var(--text-5); }
+
+@media (max-width: 1100px) { .shell { grid-template-columns: 52px 300px minmax(0, 1fr); } .prop { grid-template-columns: 92px minmax(0, 1fr) 64px; } .sb-right { display: none; } }
 
 /* ─── Drawer groups (the old accordion, restyled as quiet kicker-led groups) ─── */
 .panel-section { flex: none; }
@@ -550,7 +614,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.17);
-  box-shadow: 0 0 12px rgba(145,132,217,0.75);
+  box-shadow: 0 0 12px rgba(255,122,47,0.75);
 }
 input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line); }
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--accent); }
@@ -621,14 +685,14 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 .btn:hover { background: rgba(255,255,255,0.03); border-color: var(--text-4); }
-.btn:active { background: rgba(145,132,217,0.2); }
+.btn:active { background: rgba(255,122,47,0.2); }
 .btn:disabled, .btn.is-disabled {
   border-color: var(--line-soft); color: var(--text-5);
   cursor: default; background: transparent;
 }
 .btn-primary { border-color: var(--accent); color: var(--accent-bright); background: transparent; }
-.btn-primary:hover { background: rgba(145,132,217,0.12); border-color: var(--accent); color: var(--accent-text); }
-.btn-primary:active { background: rgba(145,132,217,0.2); }
+.btn-primary:hover { background: rgba(255,122,47,0.12); border-color: var(--accent); color: var(--accent-text); }
+.btn-primary:active { background: rgba(255,122,47,0.2); }
 .btn-primary:disabled, .btn-primary.is-disabled { border-color: var(--line-soft); color: var(--text-5); background: transparent; }
 .btn-sm { padding: 6px 11px; font-size: 11.5px; }
 .btn-block { width: 100%; }
@@ -637,9 +701,9 @@ input[type="range"]::-moz-range-thumb {
 .btn-danger { border-color: var(--danger-line); color: var(--danger); }
 .btn-danger:hover { background: rgba(229,112,95,0.1); border-color: var(--danger); }
 .btn-success { border-color: var(--accent-line); color: var(--accent-bright); }
-.btn-success:hover { background: rgba(145,132,217,0.12); }
+.btn-success:hover { background: rgba(255,122,47,0.12); }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--accent-bright); padding-inline: 10px; }
-.btn-ghost:hover { background: rgba(145,132,217,0.12); border-color: transparent; }
+.btn-ghost:hover { background: rgba(255,122,47,0.12); border-color: transparent; }
 
 /* ─── Map half ─── */
 #map-container { position: relative; }
@@ -666,7 +730,7 @@ body:not(.no-selection) #draw-hint, body:not(.no-selection) #place-chips { displ
 #draw-hint .dh-box {
   width: 148px; height: 148px; margin: 0 auto; position: relative;
   border: 1px dashed var(--accent); border-radius: 3px;
-  background: rgba(145,132,217,0.06);
+  background: rgba(255,122,47,0.06);
 }
 #draw-hint .dh-box i { position: absolute; width: 6px; height: 6px; background: var(--accent-bright); }
 #draw-hint .dh-box i:nth-child(1) { left: -3px; top: -3px; }
@@ -1171,6 +1235,8 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
   gap: 14px;
 }
 #loading-overlay .spinner { border-color: var(--line); border-top-color: var(--accent); }
+/* Above Leaflet's own controls (z 1000), which otherwise float over the run. */
+#loading-overlay { z-index: 1100; }
 
 /* ─── Poster printing ───
    Everything but the poster host is hidden, and print-color-adjust is forced — without it
@@ -1186,16 +1252,68 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
     print-color-adjust: exact;
   }
 }
+
+/* ═══ WORKBENCH THEME OVERRIDES — controls restyled for the graphite/orange system ═══ */
+::selection { background: rgba(255,122,47,0.28); color: var(--text); }
+.btn { border-radius: var(--radius); color: var(--text); background: var(--surface-2); border-color: var(--line); }
+.btn:hover { background: var(--bg-hover); border-color: var(--text-5); }
+.btn:active { background: var(--surface-2); transform: translateY(1px); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent-fill); font-weight: 600; }
+.btn-primary:hover { background: #FF8D4F; border-color: #FF8D4F; color: var(--on-accent-fill); }
+.btn-primary:active { background: #E96A22; }
+.btn-primary:disabled, .btn-primary.is-disabled { background: var(--surface-2); border-color: var(--line-soft); color: var(--text-5); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--text-3); }
+.btn-ghost:hover { background: var(--bg-hover); color: var(--text); border-color: transparent; }
+.btn-success { background: var(--surface-2); }
+.seg { background: var(--bg-well); border-color: var(--line); padding: 2px; gap: 2px; }
+.seg button { border-radius: 3px; color: var(--text-4); }
+.seg button + button { border-left: 0; }
+.seg button:hover { background: var(--surface-2); color: var(--text-2); }
+.seg button.active { background: var(--line); color: var(--text); }
+input[type="number"], input[type="text"], select { background: var(--bg-well); border-radius: var(--radius); }
+input[type="range"] { height: 18px; }
+input[type="range"]::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; }
+input[type="range"]::-webkit-slider-thumb {
+  width: 10px; height: 14px; margin-top: -6px; border-radius: 2px;
+  background: var(--text); box-shadow: 0 0 0 1px rgba(0,0,0,0.35);
+  transition: transform 220ms var(--ease-spring);
+}
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); box-shadow: 0 0 0 1px rgba(0,0,0,0.35); }
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.3); }
+input[type="range"]::-moz-range-track { height: 2px; }
+input[type="range"]::-moz-range-progress { height: 2px; }
+input[type="range"]::-moz-range-thumb { width: 10px; height: 14px; border-radius: 2px; background: var(--text); box-shadow: none; }
+#side-panel input[type="checkbox"], #paint-modal input[type="checkbox"],
+#intro-modal input[type="checkbox"], #export-modal input[type="checkbox"], #poster-overlay input[type="checkbox"] {
+  width: 30px !important; height: 16px !important; border-radius: 3px;
+  background: linear-gradient(var(--text-3), var(--text-3)) left 2px center / 12px 12px no-repeat, var(--line);
+  transition: background-color 180ms var(--ease-mech), background-position 360ms var(--ease-spring);
+}
+#side-panel input[type="checkbox"]:checked, #paint-modal input[type="checkbox"]:checked,
+#intro-modal input[type="checkbox"]:checked, #export-modal input[type="checkbox"]:checked, #poster-overlay input[type="checkbox"]:checked {
+  background: linear-gradient(#fff, #fff) right 2px center / 12px 12px no-repeat, var(--accent);
+}
+.icon-btn { border-radius: var(--radius); }
+#status-led.working { box-shadow: 0 0 0 3px rgba(255,122,47,0.2); }
+.place-chip { border-radius: var(--radius); background: var(--surface); }
+#place-chips { align-items: center; padding: 6px 8px; background: rgba(21,23,26,0.92); border: 1px solid var(--line); border-radius: var(--radius); }
+#place-chips .kicker { margin: 0 4px 0 2px; }
+#draw-hint .dh-box { background: rgba(255,122,47,0.05); }
+#selection-readout { border-radius: var(--radius); }
+.vp-btn { border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .insp-group.anim .ig-body > *, #model-empty .me-steps li { animation: none !important; }
+  body.mesh-stale #btn-generate { animation: none; }
+}
 </style>
 <!-- Filled in by Poster.print() with the selected sheet's @page size, cleared on afterprint. -->
 <style id="poster-page-style"></style>
 </head>
 <body>
 
-<header>
+<header id="topbar">
   <h1 class="logo">
     <span class="brand-mark">
-      <!-- SRL mark: faceted peak, shoulder summit, sawtooth ridge, detached foothill -->
       <svg width="17" height="14" viewBox="0 0 96 80" fill="currentColor" aria-label="TerraPrint">
         <path d="M36 4 L47 26 L54 15 L64 40 L70 30 L78 55 L83 46 L89 71 L8 66 Z M91 56 L96 71 L84 70 Z"/>
       </svg>
@@ -1203,180 +1321,136 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
     TerraPrint
   </h1>
   <span class="bar-divider" aria-hidden="true"></span>
-  <input type="text" id="search-input" placeholder="Search a place — city, mountain, address…"
-         onkeydown="if(event.key==='Enter')Geocode.search()" autocomplete="off" spellcheck="false"
-         aria-label="Search for a place">
+  <label class="search-box">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input type="text" id="search-input" placeholder="Search a place — city, mountain, address…"
+           onkeydown="if(event.key==='Enter')Geocode.search()" autocomplete="off" spellcheck="false"
+           aria-label="Search for a place" data-nosave>
+    <kbd>/</kbd>
+  </label>
   <div class="header-actions">
-    <span id="status-led" title="Idle"></span>
-    <span id="context-tag">satellite · 8 colors</span>
-    <button class="btn btn-sm" onclick="Intro.show()" title="How it works">How it works</button>
-    <button class="btn btn-sm" id="btn-drawer" onclick="Drawer.toggle()" title="Everything the tray doesn't need in front of you">All settings</button>
-    <button class="btn btn-sm btn-primary" id="btn-export" onclick="ExportDialog.open()" title="Export the model">Export</button>
+    <div class="seg seg-view" role="group" aria-label="Workspace view">
+      <button type="button" data-view="map" onclick="Workspace.setView('map')">Map</button>
+      <button type="button" data-view="split" class="active" onclick="Workspace.setView('split')">Split</button>
+      <button type="button" data-view="model" onclick="Workspace.setView('model')">Model</button>
+    </div>
+    <button class="btn btn-sm btn-icon" onclick="Intro.show()" title="How it works" aria-label="How it works">?</button>
+    <button class="btn btn-primary" id="btn-generate" onclick="UI.generateModel()">Generate model</button>
+    <button class="btn" id="btn-export" onclick="ExportDialog.open()" title="Export the model (⌘E)">Export</button>
   </div>
 </header>
-<div class="rule" aria-hidden="true"></div>
 
-<!-- ─── The bench: source imagery and print result side by side, permanently. The 1px gap
-     between the halves is painted by the container, so neither half owns the divider. ─── -->
-<main class="app-body">
+<div class="shell">
 
-  <!-- ─── Map half ─── -->
-  <div class="half half-map" id="map-container">
-    <div id="map"></div>
-    <span class="vp-badge" id="source-badge" style="left:12px;top:11px;">Source · Sentinel-2</span>
-    <button type="button" id="quad-toggle" aria-pressed="false" onclick="Quads.toggle()"
-      title="Overlay the USGS 7.5′ (1:24,000) topographic quadrangle grid — click a quad to print it">USGS quads<span class="qt-note"></span></button>
-    <div id="draw-hint" aria-hidden="true">
-      <div class="dh-box"><i></i><i></i><i></i><i></i></div>
-      <div class="dh-title">Drag a box over the terrain you want</div>
-      <div class="dh-sub">or search a place above</div>
-    </div>
-    <div id="place-chips">
-      <button type="button" class="place-chip" onclick="Geocode.go('Mount Rainier')">Mount Rainier</button>
-      <button type="button" class="place-chip" onclick="Geocode.go('Grand Canyon')">Grand Canyon</button>
-      <button type="button" class="place-chip" onclick="Geocode.go('Matterhorn')">Matterhorn</button>
-    </div>
-    <div id="selection-readout">
-      <span class="kicker">Selection</span>
-      <span class="sr-val" id="selection-size">—</span>
-      <span id="map-marginalia"></span>
-    </div>
-    <div id="neatline"></div>
-    <div id="mobile-note">TerraPrint needs a desktop-width window to configure and generate models — the map stays browsable here.</div>
-  </div>
+  <!-- ─── Rail: one icon per settings group. Picking one focuses the inspector on it. ─── -->
+  <nav id="rail" aria-label="Setting groups">
+    <button type="button" class="rail-btn active" data-g="all" onclick="Inspector.focus('all')" title="All settings" aria-label="All settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button type="button" class="rail-btn" data-g="area" onclick="Inspector.focus('area')" title="Area" aria-label="Area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6"/></svg></button>
+    <button type="button" class="rail-btn" data-g="terrain" onclick="Inspector.focus('terrain')" title="Terrain" aria-label="Terrain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 9l4 6 3-4 5 8z"/></svg></button>
+    <button type="button" class="rail-btn" data-g="color" onclick="Inspector.focus('color')" title="Color" aria-label="Color"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/></svg></button>
+    <button type="button" class="rail-btn" data-g="water" onclick="Inspector.focus('water')" title="Water" aria-label="Water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></button>
+    <button type="button" class="rail-btn" data-g="features" onclick="Inspector.focus('features')" title="Features" aria-label="Features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l5-4 5 4v12M14 21v-8h6v8M2 21h20"/></svg></button>
+    <button type="button" class="rail-btn" data-g="compose" onclick="Inspector.focus('compose')" title="Compose" aria-label="Compose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h10v7H7zM7 17h6"/></svg></button>
+    <button type="button" class="rail-btn" data-g="output" onclick="Inspector.focus('output')" title="Output" aria-label="Output"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
+  </nav>
 
-  <!-- ─── Model half: the print result, with its consequence always on screen ─── -->
-  <div class="half" id="model-half">
-    <div id="model-progress" aria-hidden="true"></div>
-    <div id="preview-canvas-wrap"><canvas id="preview-canvas"></canvas></div>
-    <span class="vp-badge" id="print-badge" style="left:12px;top:11px;">Print</span>
-    <div class="vp-buttons">
-      <button type="button" class="vp-btn" onclick="Preview.fitView()" title="Fit model to view">⤢</button>
-      <button type="button" class="vp-btn" onclick="Preview.toggleFullscreen()" title="Expand the model across the bench">⛶</button>
+  <!-- ─── Inspector: every setting, one scrolling list, grouped and filterable. It replaces both
+       the bottom tray and the All-settings drawer; ids are unchanged so the pipeline is too. ─── -->
+  <aside class="panel" id="side-panel" aria-label="Settings">
+    <div class="insp-head">
+      <div class="insp-title"><span id="insp-title">All settings</span><span id="insp-count" class="mono"></span></div>
+      <input type="text" id="insp-filter" data-nosave placeholder="Filter settings — e.g. depth, snow, frame" aria-label="Filter settings" autocomplete="off" spellcheck="false">
     </div>
-    <div id="model-empty">
-      <div class="me-inner">
-        <svg width="96" height="60" viewBox="0 0 96 60" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
-          <path d="M6 48 L26 20 L40 38 L52 22 L70 48 Z"/>
-          <path d="M2 52 h92" stroke-opacity="0.5"/>
-          <path d="M6 48 L6 54 M70 48 L70 54" stroke-opacity="0.5"/>
-        </svg>
-        <div class="me-title">Your model appears here</div>
-        <div class="me-body">Once an area is selected, this half shows the mesh as it will print — banded into filament colors, with weight, time and AMS changes below it.</div>
-      </div>
-    </div>
-    <div id="ledger">
-      <div class="led-left">
-        <div class="kicker">Filament ledger</div>
-        <div class="led-bar" id="led-bar"></div>
-        <div class="led-masses" id="led-masses"></div>
-      </div>
-      <div class="led-right">
-        <div class="led-figure" id="led-figure">—</div>
-        <div class="led-note" id="led-note"></div>
-        <div id="led-optimize"></div>
-      </div>
-    </div>
-  </div>
+    <div class="insp-scroll" id="insp-scroll">
 
-  <div id="loading-overlay">
-    <div class="spinner"></div>
-    <div id="loading-text" aria-live="polite">Fetching elevation data…</div>
-    <div id="loading-elapsed" aria-hidden="true">0:00</div>
-    <button id="loading-cancel" class="btn btn-sm" onclick="UI.cancelRun()">Cancel</button>
-  </div>
-</main>
-
-<!-- ─── Bottom tray: the knobs that change the print. Everything else is in All settings. ─── -->
-<div id="tray">
-  <div class="tray-tabs" role="tablist" aria-label="Print controls">
-    <button type="button" class="tray-tab active" role="tab" data-tab="model"   onclick="Tray.select('model')">Model</button>
-    <button type="button" class="tray-tab" role="tab" data-tab="color"   onclick="Tray.select('color')">Color</button>
-    <button type="button" class="tray-tab" role="tab" data-tab="water"   onclick="Tray.select('water')">Water</button>
-    <button type="button" class="tray-tab" role="tab" data-tab="compose" onclick="Tray.select('compose')">Compose</button>
-    <button type="button" class="tray-tab" role="tab" data-tab="poster"  onclick="Tray.select('poster')">Poster</button>
-    <span class="tray-hint">Six knobs that change the print. The rest live in All settings.</span>
-  </div>
-  <div class="rule rule-16" aria-hidden="true"></div>
-  <div class="tray-panes">
-
-    <!-- Model: the six print-critical knobs, each stating its cost in the units that matter -->
-    <div class="tray-pane" id="pane-model" role="tabpanel">
-      <div class="knob-rows">
-        <div class="knob-row">
-          <span class="kr-val" id="print-size-val">150</span>
-          <span class="kr-unit">mm</span>
-          <span class="kr-label">Print size</span>
+    <!-- ── Area ── -->
+    <section class="insp-group" id="sec-area" data-g="area">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="true"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Area</span><span class="ig-sum step-summary" id="sum-area"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="prop" data-k="print size bed width mm">
+          <label for="print-size">Print size</label>
           <input type="range" id="print-size" min="50" max="300" step="5" value="150" aria-label="Print size, mm per tile">
-          <span class="kr-cap" id="cap-print-size"></span>
+          <span class="pv"><span id="print-size-val">150</span><i>mm</i></span>
+          <div class="cap" id="cap-print-size"></div>
         </div>
-        <div class="knob-row">
-          <span class="kr-val" id="vert-exag-val">2.0</span>
-          <span class="kr-unit">×</span>
-          <span class="kr-label">Vertical exaggeration</span>
-          <input type="range" id="vert-exag" min="1" max="5" step="0.25" value="2" aria-label="Vertical exaggeration">
-          <span class="kr-cap" id="cap-vert-exag"></span>
+        <div class="prop prop-tgl" data-k="tiling tiles split grid">
+          <label for="tiling-enable">Split into tiles</label>
+          <input type="checkbox" id="tiling-enable" onchange="UI.toggleTiling(this.checked)">
         </div>
-        <div class="knob-row">
-          <span class="kr-val" id="res-val">512</span>
-          <span class="kr-unit">smp</span>
-          <span class="kr-label">Resolution</span>
-          <input type="range" id="mesh-res" min="128" max="1024" step="64" value="512" aria-label="Resolution, samples per side">
-          <span class="kr-cap" id="cap-mesh-res"></span>
-        </div>
-        <div class="knob-row">
-          <span class="kr-val" id="base-val">4.0</span>
-          <span class="kr-unit">mm</span>
-          <span class="kr-label">Base thickness</span>
-          <input type="range" id="base-height" min="1" max="15" step="0.5" value="4" aria-label="Base thickness, mm">
-          <span class="kr-cap" id="cap-base"></span>
+        <div id="tiling-opts" style="display:none;">
+          <div class="input-row">
+            <div><label for="tile-rows">Rows</label><input type="number" id="tile-rows" value="2" min="1" max="8" step="1" oninput="UI.onTileGridChange()"></div>
+            <div><label for="tile-cols">Columns</label><input type="number" id="tile-cols" value="2" min="1" max="8" step="1" oninput="UI.onTileGridChange()"></div>
+          </div>
+          <p id="tiling-info" class="knob-cap"></p>
+          <button class="btn btn-sm btn-block" onclick="UI.generateTiles()">Generate tiles (ZIP)</button>
         </div>
       </div>
-      <div class="tray-side">
-        <div class="tgl">
-          <input type="checkbox" id="step-mode">
-          <label for="step-mode">Contour steps</label>
-          <span class="tgl-note" id="step-note"></span>
-        </div>
-        <div class="tgl">
-          <input type="checkbox" id="water-detect" checked>
-          <label for="water-detect">Detect water</label>
-          <span class="tgl-note" id="water-note">2 mm deep</span>
-        </div>
-        <div style="flex:1;min-height:0;"></div>
-        <button class="btn btn-sm btn-primary btn-block" id="btn-generate" onclick="UI.generateModel()">Generate model</button>
-        <div class="btn-row" style="margin-top:0;">
-          <button class="btn btn-sm" onclick="UI.exportSTL()">STL</button>
-          <button class="btn btn-sm" onclick="UI.export3MF()">3MF</button>
-        </div>
-      </div>
-    </div>
+    </section>
 
-    <!-- Color -->
-    <div class="tray-pane" id="pane-color" role="tabpanel">
-      <div class="tray-cell">
-        <span class="kicker">Color source</span>
-        <select id="color-source" onchange="Advanced.setTopSource(this.value)" aria-label="Color source">
-          <option value="classic" selected>Elevation — classic 4 color</option>
-          <option value="elevation">Elevation bands — 4/8 color</option>
-          <option value="satellite">Satellite photo</option>
-          <option value="hybrid">Hybrid (land cover × photo)</option>
-          <option value="landcover">Land cover (semantic)</option>
-        </select>
-        <div id="imagery-source-group" style="display:none;">
+    <!-- ── Terrain ── -->
+    <section class="insp-group" id="sec-model" data-g="terrain">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="true"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Terrain</span><span class="ig-sum step-summary" id="sum-model"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="prop" data-k="vertical exaggeration height z">
+          <label for="vert-exag">Exaggeration</label>
+          <input type="range" id="vert-exag" min="1" max="5" step="0.25" value="2" aria-label="Vertical exaggeration">
+          <span class="pv"><span id="vert-exag-val">2.0</span><i>×</i></span>
+          <div class="cap" id="cap-vert-exag"></div>
+        </div>
+        <div class="prop" data-k="resolution samples triangles detail">
+          <label for="mesh-res">Resolution</label>
+          <input type="range" id="mesh-res" min="128" max="1024" step="64" value="512" aria-label="Resolution, samples per side">
+          <span class="pv"><span id="res-val">512</span><i>smp</i></span>
+          <div class="cap" id="cap-mesh-res"></div>
+        </div>
+        <div class="prop" data-k="base thickness layers">
+          <label for="base-height">Base</label>
+          <input type="range" id="base-height" min="1" max="15" step="0.5" value="4" aria-label="Base thickness, mm">
+          <span class="pv"><span id="base-val">4.0</span><i>mm</i></span>
+          <div class="cap" id="cap-base"></div>
+        </div>
+        <div class="prop prop-tgl" data-k="contour steps terrace">
+          <label for="step-mode">Contour steps</label>
+          <span class="note" id="step-note"></span>
+          <input type="checkbox" id="step-mode">
+        </div>
+        <div class="input-group" data-k="contour step interval">
+          <label for="step-interval">Step interval <span class="hint">metres between terraces</span></label>
+          <input type="number" id="step-interval" value="100" min="25" max="500" step="25">
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Color ── -->
+    <section class="insp-group" id="sec-imagery" data-g="color">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="true"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Color</span><span class="ig-sum step-summary" id="sum-imagery"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="input-group" data-k="color source satellite land cover elevation hybrid">
+          <label for="color-source">Source</label>
+          <select id="color-source" onchange="Advanced.setTopSource(this.value)" aria-label="Color source">
+            <option value="classic" selected>Elevation — classic 4 color</option>
+            <option value="elevation">Elevation bands — 4/8 color</option>
+            <option value="satellite">Satellite photo</option>
+            <option value="hybrid">Hybrid (land cover × photo)</option>
+            <option value="landcover">Land cover (semantic)</option>
+          </select>
+        </div>
+        <div id="imagery-source-group" class="input-group" style="display:none;" data-k="imagery sentinel naip">
+          <label for="imagery-source">Imagery</label>
           <select id="imagery-source" onchange="setBaseImagery(this.value)" aria-label="Base imagery">
             <option value="eox" selected>Sentinel-2 cloudless — global</option>
             <option value="naip">NAIP / USGS — US only, high-res</option>
           </select>
         </div>
-      </div>
-      <div class="tray-cell">
-        <span class="kicker">Filament slots</span>
-        <div class="seg" id="seg-count" role="group" aria-label="Filament count">
-          <button type="button" data-count="8" onclick="Tray.setCount('8')">8 · 2 AMS</button>
-          <button type="button" data-count="4" onclick="Tray.setCount('4')">4 · 1 AMS</button>
+        <div class="prop prop-seg" data-k="filament slots ams count colors">
+          <span class="prop-label">Filaments</span>
+          <div class="seg" id="seg-count" role="group" aria-label="Filament count">
+            <button type="button" data-count="4" onclick="Tray.setCount('4')">4 · 1 AMS</button>
+            <button type="button" data-count="8" onclick="Tray.setCount('8')">8 · 2 AMS</button>
+          </div>
         </div>
-        <div id="std-colors">
+        <div id="std-colors" data-k="thresholds lowland forest alpine water">
           <div class="threshold-row">
             <span class="swatch" style="background:var(--topo-water)"></span>
             <span>Water</span>
@@ -1400,148 +1474,34 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
             <span class="hint">above</span>
           </div>
         </div>
-      </div>
-      <div class="tray-cell">
-        <div id="sat-detail-group" class="knob" style="display:none;">
-          <div class="knob-head"><span class="k-label">Detail</span><span class="k-val" id="sat-detail-val">5</span></div>
+        <div id="sat-detail-group" class="prop" style="display:none;" data-k="detail regions">
+          <label for="sat-detail">Detail</label>
           <input type="range" id="sat-detail" min="1" max="15" step="1" value="5" aria-label="Colour detail">
-          <div class="knob-cap">sharper regions ↔ cleaner blocks</div>
+          <span class="pv"><span id="sat-detail-val">5</span></span>
+          <div class="cap">sharper regions ↔ cleaner blocks</div>
         </div>
-        <div class="tgl">
-          <input type="checkbox" id="winter-on" onchange="document.getElementById('winter-opts').style.display=this.checked?'block':'none'">
+        <div class="prop prop-tgl" data-k="winter snow snowline">
           <label for="winter-on">Winter mode</label>
-          <span class="tgl-note" id="winter-note"></span>
+          <span class="note" id="winter-note"></span>
+          <input type="checkbox" id="winter-on" onchange="document.getElementById('winter-opts').style.display=this.checked?'block':'none'">
         </div>
-        <button class="btn btn-block" onclick="Paint.openColor()">Color correct…</button>
-        <span class="tray-more">Band pickers, photo adjust and thresholds live in All settings.</span>
-      </div>
-    </div>
-
-    <!-- Water -->
-    <div class="tray-pane" id="pane-water" role="tabpanel">
-      <div class="knob">
-        <div class="knob-head"><span class="k-label">Water depth</span><span class="k-val" id="water-depth-val">2.0 mm</span></div>
-        <input type="range" id="water-depth" min="0.5" max="10" step="0.5" value="2" aria-label="Water depth, mm">
-        <div class="knob-cap">how far lakes and sea sink below the shoreline</div>
-      </div>
-      <div class="knob">
-        <div class="knob-head"><span class="k-label">Max water slope</span><span class="k-val" id="water-slope-val">6°</span></div>
-        <input type="range" id="water-slope" min="1" max="30" step="1" value="6" aria-label="Maximum water slope, degrees">
-        <div class="knob-cap">steeper than this is treated as land, not river</div>
-      </div>
-      <div class="tray-cell">
-        <button class="btn btn-block btn-primary" onclick="Paint.open()">Paint water…</button>
-        <span class="tray-more">Paint water back into a river the classifier read as rock.</span>
-      </div>
-    </div>
-
-    <!-- Compose -->
-    <div class="tray-pane" id="pane-compose" role="tabpanel">
-      <div class="tray-cell">
-        <span class="kicker">Tiling</span>
-        <div class="tgl">
-          <input type="checkbox" id="tiling-enable" onchange="UI.toggleTiling(this.checked)">
-          <label for="tiling-enable">Split into tiles</label>
-        </div>
-        <div id="tiling-opts" style="display:none;">
-          <div class="input-row">
-            <div><label for="tile-rows">Rows</label><input type="number" id="tile-rows" value="2" min="1" max="8" step="1" oninput="UI.onTileGridChange()"></div>
-            <div><label for="tile-cols">Columns</label><input type="number" id="tile-cols" value="2" min="1" max="8" step="1" oninput="UI.onTileGridChange()"></div>
+        <div id="winter-opts" style="display:none;">
+          <div class="input-group" data-k="snowline winter snow">
+            <label for="snowline">Snowline <span class="hint">metres · snow above, steep rock stays bare</span></label>
+            <input type="number" id="snowline" value="1800" min="0" max="6000" step="50">
           </div>
-          <p id="tiling-info" class="knob-cap"></p>
-          <button class="btn btn-sm btn-block" style="margin-top:8px;" onclick="UI.generateTiles()">Generate tiles (ZIP)</button>
+          <div class="input-group" data-k="snow transition winter">
+            <label for="snow-transition">Transition <span class="hint">feathered band above the line · prints in the top colour slot</span></label>
+            <div class="range-row">
+              <input type="range" id="snow-transition" min="50" max="400" step="25" value="150" oninput="document.getElementById('snow-transition-val').textContent=this.value+'m'">
+              <span class="range-val" id="snow-transition-val">150m</span>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="tray-cell">
-        <span class="kicker">Frame &amp; card</span>
-        <div class="tgl">
-          <input type="checkbox" id="frame-enable" onchange="document.getElementById('frame-opts').style.display=this.checked?'block':'none';UI.syncTray()">
-          <label for="frame-enable">Add display frame</label>
-        </div>
-        <span class="tray-more">Style, margins, cartouche text and engraved edges are in All settings → Composition.</span>
-      </div>
-      <div class="tray-cell">
-        <span class="kicker">Route</span>
-        <input type="file" id="gpx-file" accept=".gpx" onchange="Gpx.onFile(this)" aria-label="Load a GPX route file">
-        <p id="gpx-status" class="knob-cap">No route loaded</p>
-        <button class="btn btn-sm" style="align-self:flex-start;" onclick="Gpx.clear()">Clear route</button>
-      </div>
-    </div>
+        <button class="btn btn-sm btn-block" onclick="Paint.openColor()">Color correct…</button>
 
-    <!-- Poster -->
-    <div class="tray-pane" id="pane-poster" role="tabpanel">
-      <div class="tray-cell">
-        <span class="kicker">Sheet</span>
-        <p id="tray-poster-note" class="knob-cap"></p>
-        <button class="btn btn-primary btn-block" onclick="Poster.open()">Open poster view</button>
-      </div>
-      <div class="tray-cell">
-        <span class="kicker">Tiles on the sheet</span>
-        <p id="tray-poster-slots" class="knob-cap"></p>
-        <button class="btn btn-sm btn-block" onclick="Poster.captureSlot()" title="Snapshot the current model into a tile">Add current model</button>
-        <span class="tray-more">A sheet the model mounts onto — the tile's footprint is left as an open aperture.</span>
-      </div>
-      <div class="tray-cell">
-        <span class="kicker">Output</span>
-        <button class="btn btn-sm btn-block" onclick="Poster.downloadSVG()">Download SVG</button>
-        <button class="btn btn-sm btn-block" onclick="Poster.print()" title="Save as PDF at true size — set Scale to 100%">Print / PDF</button>
-        <span class="tray-more">Title, marginalia and sheet look are in the poster view.</span>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ─── All settings: the catch-all for everything the tray dropped. Nothing is removed
-     here, it is relocated. ─── -->
-<div id="drawer-scrim" onclick="Drawer.close()"></div>
-<aside class="panel" id="side-panel" aria-label="All settings">
-  <div class="drawer-head">
-    <div style="flex:1;min-width:0;">
-      <h2>All settings</h2>
-      <p>Everything the bench doesn't need in front of you. Changes here apply on the next regenerate.</p>
-    </div>
-    <button type="button" class="icon-btn" onclick="Drawer.close()" aria-label="Close all settings">✕</button>
-  </div>
-  <div class="rule rule-20" aria-hidden="true"></div>
-  <div class="drawer-body">
-
-    <div class="panel-section collapsible" id="sec-model">
-      <h2 onclick="UI.toggleSection(this)"><span class="step-titles"><span>Geometry</span><span class="step-summary" id="sum-model"></span></span></h2>
-      <div class="section-body">
-        <div class="row">
-          <label for="step-interval">Contour step interval</label>
-          <input type="number" id="step-interval" value="100" min="25" max="500" step="25" style="width:76px;"> <span class="hint">m</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel-section collapsible" id="sec-printer">
-      <h2 onclick="UI.toggleSection(this)"><span class="step-titles"><span>Printer profile</span><span class="step-summary" id="sum-printer"></span></span></h2>
-      <div class="section-body">
-        <div class="row">
-          <label for="bed-size">Bed (square, mm)</label>
-          <input type="number" id="bed-size" value="256" min="80" max="600" step="1" style="width:76px;">
-        </div>
-        <div class="row">
-          <label for="filament-cost">Filament cost <span class="hint">($/kg)</span></label>
-          <input type="number" id="filament-cost" value="25" min="0" max="200" step="1" style="width:76px;">
-        </div>
-        <div class="row">
-          <span class="row-label">Nozzle · layer</span>
-          <span class="row-val">0.4 mm · 0.2 mm</span>
-        </div>
-        <div class="row">
-          <span class="row-label">Elevation dataset</span>
-          <span class="row-val">USGS 3DEP / Terrarium</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel-section collapsible collapsed" id="sec-imagery">
-      <h2 onclick="UI.toggleSection(this)"><span class="step-titles"><span>Color detail</span><span class="step-summary" id="sum-imagery"></span></span></h2>
-      <div class="section-body">
         <div class="sub-fold collapsed" id="adv-fold" style="display:none;">
-          <div class="sub-fold-head" onclick="UI.toggleSection(this)">Fine-tuning</div>
+          <div class="sub-fold-head" onclick="UI.toggleSection(this)">Bands &amp; fine-tuning</div>
           <div class="sub-fold-body">
         <!-- Driven by the top Color source select; kept in the DOM (hidden) so all logic that
              reads adv-colors-on / adv-source keeps working unchanged. -->
@@ -1723,29 +1683,38 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
         </div>
           </div>
         </div>
-
-        <div class="sub-head">Winter</div>
-        <div id="winter-opts" style="display:none;">
-          <div class="input-group">
-            <label for="snowline">Snowline (m) <span class="hint">(snow above · steep rock stays bare)</span></label>
-            <input type="number" id="snowline" value="1800" min="0" max="6000" step="50">
-          </div>
-          <div class="input-group">
-            <label for="snow-transition">Transition (m) <span class="hint">(feathered band above the line)</span></label>
-            <div class="range-row">
-              <input type="range" id="snow-transition" min="50" max="400" step="25" value="150" oninput="document.getElementById('snow-transition-val').textContent=this.value+'m'">
-              <span class="range-val" id="snow-transition-val">150m</span>
-            </div>
-          </div>
-          <p class="hint" style="margin:0;">Snow prints in the top color slot (recolored white).</p>
-        </div>
-        <p class="hint" id="winter-off-note">Winter mode is off — turn it on in the tray's Color tab to set a snowline.</p>
       </div>
-    </div>
+    </section>
 
-    <div class="panel-section collapsible collapsed" id="sec-features">
-      <h2 onclick="UI.toggleSection(this)"><span class="step-titles"><span>Features</span><span class="step-summary" id="sum-features"></span></span></h2>
-      <div class="section-body">
+    <!-- ── Water ── -->
+    <section class="insp-group" id="sec-water" data-g="water">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="true"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Water</span><span class="ig-sum step-summary" id="sum-water"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="prop prop-tgl" data-k="detect water lakes sea rivers osm">
+          <label for="water-detect">Detect water</label>
+          <span class="note" id="water-note">2 mm deep</span>
+          <input type="checkbox" id="water-detect" checked>
+        </div>
+        <div class="prop" data-k="water depth lakes sink">
+          <label for="water-depth" title="How far lakes and sea sink below the shoreline">Depth</label>
+          <input type="range" id="water-depth" min="0.5" max="10" step="0.5" value="2" aria-label="Water depth, mm">
+          <span class="pv"><span id="water-depth-val">2.0 mm</span></span>
+          <div class="cap">how far lakes and sea sink below the shoreline</div>
+        </div>
+        <div class="prop" data-k="water slope river steep">
+          <label for="water-slope">Max slope</label>
+          <input type="range" id="water-slope" min="1" max="30" step="1" value="6" aria-label="Maximum water slope, degrees">
+          <span class="pv"><span id="water-slope-val">6°</span></span>
+          <div class="cap">steeper than this is treated as land, not river</div>
+        </div>
+        <button class="btn btn-sm btn-block" onclick="Paint.open()">Paint water mask…</button>
+      </div>
+    </section>
+
+    <!-- ── Features ── -->
+    <section class="insp-group collapsed" id="sec-features" data-g="features">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="false"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Features</span><span class="ig-sum step-summary" id="sum-features"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
         <div class="sub-head">Buildings (OSM)</div>
         <div class="input-group" style="display:flex;align-items:center;gap:8px;">
           <input type="checkbox" id="buildings-enable" style="width:16px;height:16px;" onchange="document.getElementById('buildings-opts').style.display=this.checked?'block':'none'">
@@ -1822,14 +1791,36 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
             <span class="hint">3MF</span>
           </div>
         </div>
+        <div class="sub-head">Route (GPX)</div>
+        <div class="input-group" data-k="route gpx track file">
+          <label for="gpx-file">Track</label>
+          <input type="file" id="gpx-file" accept=".gpx" onchange="Gpx.onFile(this)" aria-label="Load a GPX route file" data-nosave>
+        </div>
+        <p id="gpx-status" class="knob-cap">No route loaded</p>
+        <div class="threshold-row" data-k="route color">
+          <input type="color" id="route-color" value="#E8442A" aria-label="Route colour">
+          <span>Route color</span>
+          <span class="hint">raised ribbon</span>
+        </div>
+        <div class="input-group" data-k="route width">
+          <label for="route-width">Route width</label>
+          <div class="range-row">
+            <input type="range" id="route-width" min="1" max="4" step="0.25" value="2" oninput="document.getElementById('route-width-val').textContent=this.value+'mm'">
+            <span class="range-val" id="route-width-val">2mm</span>
+          </div>
+        </div>
+        <button class="btn btn-sm" onclick="Gpx.clear()">Clear route</button>
       </div>
-    </div>
+    </section>
 
-    <div class="panel-section collapsible collapsed" id="sec-composition">
-      <h2 onclick="UI.toggleSection(this)"><span class="step-titles"><span>Composition</span><span class="step-summary" id="sum-composition"></span></span></h2>
-      <div class="section-body">
-        <div class="sub-head">Frame &amp; Card</div>
-        <p class="hint" id="frame-off-note">The frame itself is switched on in the tray's Compose tab.</p>
+    <!-- ── Compose ── -->
+    <section class="insp-group collapsed" id="sec-composition" data-g="compose">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="false"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Compose</span><span class="ig-sum step-summary" id="sum-composition"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="prop prop-tgl" data-k="frame display card cartouche">
+          <label for="frame-enable">Display frame</label>
+          <input type="checkbox" id="frame-enable" onchange="document.getElementById('frame-opts').style.display=this.checked?'block':'none';UI.syncTray()">
+        </div>
         <div id="frame-opts" style="display:none;margin-top:8px;">
           <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
             <label for="frame-layout" style="margin:0;">Layout</label>
@@ -1994,37 +1985,137 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="frame-arch-on" checked style="width:15px;height:15px;"> Arched top (circular maps)</label>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="sub-head">Tiling (split area)</div>
-        <p class="hint">Print a large area in high detail by breaking it into a grid of tiles — each meshed at full resolution. Rectangle selection only. The grid itself is set in the tray's Compose tab.</p>
+    <!-- ── Output ── -->
+    <section class="insp-group collapsed" id="sec-printer" data-g="output">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="false"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Output</span><span class="ig-sum step-summary" id="sum-printer"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="input-group" data-k="bed printer size">
+          <label for="bed-size">Bed <span class="hint">square, mm</span></label>
+          <input type="number" id="bed-size" value="256" min="80" max="600" step="1">
+        </div>
+        <div class="input-group" data-k="filament cost price">
+          <label for="filament-cost">Filament <span class="hint">$ per kg</span></label>
+          <input type="number" id="filament-cost" value="25" min="0" max="200" step="1">
+        </div>
+        <div class="row" data-k="nozzle layer"><span class="row-label">Nozzle · layer</span><span class="row-val">0.4 mm · 0.2 mm</span></div>
+        <div class="row" data-k="elevation dataset"><span class="row-label">Elevation data</span><span class="row-val">USGS 3DEP / Terrarium</span></div>
+        <div class="btn-row">
+          <button class="btn btn-sm" onclick="UI.exportSTL()">Download STL</button>
+          <button class="btn btn-sm" onclick="UI.export3MF()">Download 3MF</button>
+        </div>
+        <div class="sub-head">Poster</div>
+        <p id="tray-poster-note" class="knob-cap"></p>
+        <p id="tray-poster-slots" class="knob-cap"></p>
+        <div class="btn-row">
+          <button class="btn btn-sm" onclick="Poster.open()">Open poster view</button>
+          <button class="btn btn-sm" onclick="Poster.captureSlot()" title="Snapshot the current model into a tile">Add current model</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm" onclick="Poster.downloadSVG()">Poster SVG</button>
+          <button class="btn btn-sm" onclick="Poster.print()" title="Save as PDF at true size — set Scale to 100%">Print / PDF</button>
+        </div>
+      </div>
+    </section>
 
-        <div class="sub-head">Route (GPX)</div>
-        <div class="threshold-row">
-          <input type="color" id="route-color" value="#E8442A" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer;" aria-label="Route colour">
-          <span>Route color</span>
-          <span class="hint">raised ribbon</span>
+    <p class="insp-empty" id="insp-empty" hidden>No setting matches that filter.</p>
+    </div>
+    <div class="insp-foot">
+      <span id="drawer-pending" class="mono"></span>
+      <button class="btn btn-sm btn-ghost" onclick="Settings.reset()" title="Reset every setting to its default">Reset all</button>
+    </div>
+  </aside>
+
+  <!-- ─── Workspace: map and model side by side, split by a draggable divider. ─── -->
+  <main class="app-body" id="app-body">
+
+    <div class="half half-map" id="map-container">
+      <div class="pane-bar"><span class="pane-title">Map</span><span class="vp-badge" id="source-badge">Source · Sentinel-2</span>
+        <button type="button" id="quad-toggle" aria-pressed="false" onclick="Quads.toggle()"
+          title="Overlay the USGS 7.5′ (1:24,000) topographic quadrangle grid — click a quad to print it">USGS quads<span class="qt-note"></span></button>
+      </div>
+      <div class="pane-body">
+        <div id="map"></div>
+        <div id="draw-hint" aria-hidden="true">
+          <div class="dh-box"><i></i><i></i><i></i><i></i></div>
+          <div class="dh-title">Drag a box over the terrain you want</div>
+          <div class="dh-sub">or search a place above · press / to search</div>
         </div>
-        <div class="input-group" style="margin-top:8px;">
-          <label for="route-width">Route width (mm)</label>
-          <div class="range-row">
-            <input type="range" id="route-width" min="1" max="4" step="0.25" value="2" oninput="document.getElementById('route-width-val').textContent=this.value+'mm'">
-            <span class="range-val" id="route-width-val">2mm</span>
-          </div>
+        <div id="place-chips">
+          <span class="kicker">Start from</span>
+          <button type="button" class="place-chip" onclick="Geocode.go('Mount Rainier')">Mount Rainier</button>
+          <button type="button" class="place-chip" onclick="Geocode.go('Grand Canyon')">Grand Canyon</button>
+          <button type="button" class="place-chip" onclick="Geocode.go('Matterhorn')">Matterhorn</button>
         </div>
-        <button class="btn btn-sm" onclick="Gpx.clear()">✕ Clear route</button>
+        <div id="selection-readout">
+          <span class="kicker">Selection</span>
+          <span class="sr-val" id="selection-size">—</span>
+          <span id="map-marginalia"></span>
+        </div>
+        <div id="neatline"></div>
+        <div id="mobile-note">TerraPrint needs a desktop-width window to configure and generate models — the map stays browsable here.</div>
       </div>
     </div>
 
-  </div>
+    <div id="split-handle" role="separator" aria-orientation="vertical" aria-label="Resize map and model panes" tabindex="0" title="Drag to resize · double-click to reset"></div>
 
-  <!-- Drawer edits are batched: the pending count is what makes Apply & regenerate honest. -->
-  <div class="drawer-foot">
-    <span id="drawer-pending">No changes pending</span>
-    <button class="btn btn-sm btn-ghost" onclick="Settings.reset()" title="Reset every setting to its default">Reset all</button>
-    <button class="btn btn-sm" onclick="Drawer.revert()">Revert</button>
-    <button class="btn btn-sm btn-primary" onclick="Drawer.apply()">Apply &amp; regenerate</button>
-  </div>
-</aside>
+    <div class="half" id="model-half">
+      <div class="pane-bar"><span class="pane-title">Model</span><span class="vp-badge" id="print-badge">Print</span><span class="stale-tag">settings changed — regenerate</span>
+        <div class="vp-buttons">
+          <button type="button" class="vp-btn" onclick="Preview.fitView()" title="Fit model to view" aria-label="Fit model to view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.toggleFullscreen()" title="Expand the model across the workspace" aria-label="Expand model"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/></svg></button>
+        </div>
+      </div>
+      <div class="pane-body">
+        <div id="model-progress" aria-hidden="true"></div>
+        <div id="preview-canvas-wrap"><canvas id="preview-canvas"></canvas></div>
+        <div id="model-empty">
+          <div class="me-inner">
+            <svg width="96" height="60" viewBox="0 0 96 60" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+              <path d="M6 48 L26 20 L40 38 L52 22 L70 48 Z"/>
+              <path d="M2 52 h92" stroke-opacity="0.5"/>
+              <path d="M6 48 L6 54 M70 48 L70 54" stroke-opacity="0.5"/>
+            </svg>
+            <div class="me-title">Your model appears here</div>
+            <ol class="me-steps">
+              <li class="on"><b>1</b><span>Pick an area — search, choose a classic, or drag a box.</span></li>
+              <li><b>2</b><span>Generate — elevation, imagery and water are fetched and meshed.</span></li>
+              <li><b>3</b><span>Export — 3MF with one object per filament, or a single STL.</span></li>
+            </ol>
+          </div>
+        </div>
+        <div id="ledger">
+          <div class="led-left">
+            <div class="kicker">Filament ledger</div>
+            <div class="led-bar" id="led-bar"></div>
+            <div class="led-masses" id="led-masses"></div>
+          </div>
+          <div class="led-right">
+            <div class="led-figure" id="led-figure">—</div>
+            <div class="led-note" id="led-note"></div>
+            <div id="led-optimize"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <div id="loading-text" aria-live="polite">Fetching elevation data…</div>
+      <div id="loading-elapsed" aria-hidden="true">0:00</div>
+      <button id="loading-cancel" class="btn btn-sm" onclick="UI.cancelRun()">Cancel</button>
+    </div>
+  </main>
+</div>
+
+<footer id="statusbar">
+  <span class="sb-led"><span id="status-led" title="Idle"></span><span id="status-label">Idle</span></span>
+  <span id="context-tag">elevation · 4 colors</span>
+  <span class="sb-stale">Model out of date</span>
+  <span class="sb-right">⌘K filter settings · / search places · ⌘G generate · ⌘E export</span>
+</footer>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -2042,7 +2133,7 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
     <div class="dialog-body" style="padding:18px 24px;gap:14px;">
       <ol class="intro-steps">
         <li><div><div class="is-title">Pick the ground</div><div class="is-body">Search a place or drag a box on the map. The box is the print.</div></div></li>
-        <li><div><div class="is-title">Set six knobs</div><div class="is-body">Size, exaggeration, resolution, base, contours, water. The tray tells you what each one costs in grams and hours.</div></div></li>
+        <li><div><div class="is-title">Tune the print</div><div class="is-body">Every setting is in the inspector on the left, and each states what it costs: bed margin, peak height, triangles. ⌘K filters them.</div></div></li>
         <li><div><div class="is-title">Fix what the classifier missed</div><div class="is-body">Paint water back into a river it read as rock, or repaint a color band by hand.</div></div></li>
         <li><div><div class="is-title">Export to the slicer</div><div class="is-body">3MF keeps the colors. Optional poster sheet for the wall behind it.</div></div></li>
       </ol>
@@ -2414,7 +2505,7 @@ const Settings = {
   KEY: 'terraprint-settings-v1',
 
   // Sections/folds whose open-collapsed state is remembered across sessions.
-  SECTION_IDS: ['sec-model', 'sec-printer', 'sec-imagery', 'sec-features', 'sec-composition', 'adv-fold', 'photo-adjust-fold'],
+  SECTION_IDS: ['sec-area', 'sec-model', 'sec-imagery', 'sec-water', 'sec-features', 'sec-composition', 'sec-printer', 'adv-fold', 'photo-adjust-fold'],
 
   // Persisted controls no longer live in one panel: the print-critical six moved to the tray
   // and the sheet controls to the poster view. One selector covers all three homes so a
@@ -2597,8 +2688,9 @@ const Led = {
     el.className = state || '';
     el.title = state === 'working' ? 'Generating…'
              : state === 'ok' ? 'Done' : state === 'err' ? 'Error' : 'Idle';
+    const lbl = document.getElementById('status-label'); if (lbl) lbl.textContent = el.title;
     clearTimeout(this._t);
-    if (holdMs) this._t = setTimeout(() => { el.className = ''; el.title = 'Idle'; }, holdMs);
+    if (holdMs) this._t = setTimeout(() => { el.className = ''; el.title = 'Idle'; const l = document.getElementById('status-label'); if (l) l.textContent = 'Ready'; }, holdMs);
   },
 };
 
@@ -2710,8 +2802,8 @@ function exportName(ext, midfix = '') {
 // Mirrors of the design-system ink pair for the primary "action" button in JS-generated
 // contexts (Leaflet popup HTML, canvas draws) where CSS custom properties can't be reached.
 // Update these in one place if --accent or on-accent text ever changes.
-const ACCENT_INK = '#b5abfc';   // --accent-bright, for Leaflet vector strokes (need a literal)
-const ACCENT_FILL_INK = '#9184d9';   // --accent, for vector fills
+const ACCENT_INK = '#FF8A3D';   // --accent-bright, for Leaflet vector strokes (need a literal)
+const ACCENT_FILL_INK = '#FF7A2F';   // --accent, for vector fills
 
 let map, drawnItems, drawControl;
 let baseImageryLayer = null, labelLayer = null, tileGridLayer = null;
@@ -9660,7 +9752,7 @@ const Preview = {
     }
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0f1017);   // --bg-well
+    this.scene.background = new THREE.Color(0x0f1114);   // --bg-well
 
     this.camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.1, 5000);
 
@@ -9794,7 +9886,8 @@ const Preview = {
 
     const size = box.getSize(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z);
-    this._fitRadius = maxDim * 1.5;
+    this._fitBase = maxDim;
+    this._fitRadius = this._fitDistance();
     this.spherical.radius = this._fitRadius;
 
     // Start render loop if not running
@@ -9804,8 +9897,17 @@ const Preview = {
   },
 
   // Viewport button: frame the whole model again after orbiting away from it.
+  // 1.5× the largest dimension frames a square viewport. The split workspace often leaves the
+  // model pane tall and narrow, where the horizontal field of view is the limit, so back off
+  // in proportion to how much narrower than square the pane is.
+  _fitDistance() {
+    const aspect = (this.camera && this.camera.aspect) || 1;
+    return this._fitBase * 1.5 * Math.max(1, 1.1 / aspect);
+  },
+
   fitView() {
     if (!this._fitRadius) return;
+    this._fitRadius = this._fitDistance();
     this.spherical = { theta: Math.PI / 4, phi: Math.PI / 3, radius: this._fitRadius };
     this.invalidate();
   },
@@ -10534,29 +10636,18 @@ const Ledger = {
 };
 
 // ═══════════════════════════════════════════════
-//  TRAY  (tabbed bottom strip)
+//  TRAY  (retired — kept as a shim)
 // ═══════════════════════════════════════════════
+//
+// The bottom tray is gone; its controls live in the inspector. setCount is still the 4/8
+// segmented control's handler, and select() maps an old tab name onto an inspector group.
 
 const Tray = {
-  KEY: 'terraprint-tray-tab',
-  TABS: ['model', 'color', 'water', 'compose', 'poster'],
-
-  // Switching a tab swaps the control grid only: map, model and ledger persist, and the
-  // choice survives a regenerate (and a reload).
   select(tab) {
-    if (!this.TABS.includes(tab)) tab = 'model';
-    document.querySelectorAll('.tray-tab').forEach(b =>
-      b.classList.toggle('active', b.dataset.tab === tab));
-    document.querySelectorAll('.tray-pane').forEach(p =>
-      p.classList.toggle('active', p.id === 'pane-' + tab));
-    try { localStorage.setItem(this.KEY, tab); } catch (e) {}
+    const map = { model: 'terrain', color: 'color', water: 'water', compose: 'compose', poster: 'output' };
+    Inspector.focus(map[tab] || 'all');
   },
-
-  restore() {
-    let t = 'model';
-    try { t = localStorage.getItem(this.KEY) || 'model'; } catch (e) {}
-    this.select(t);
-  },
+  restore() {},
 
   // The segmented 8/4 control drives the legacy hidden adv-count select, so every
   // downstream consumer (getBandConfig, the palette editor, autofit) stays untouched.
@@ -10572,75 +10663,238 @@ const Tray = {
 };
 
 // ═══════════════════════════════════════════════
-//  DRAWER  ("All settings")
+//  DRAWER  (retired — kept as a shim)
 // ═══════════════════════════════════════════════
 //
-// Everything the tray dropped. Edits here are BATCHED — a snapshot is taken on open, the
-// pending count tracks what changed against it, Revert restores the snapshot and Apply
-// commits by regenerating. That is what makes a six-knob tray defensible: nothing is
-// removed, it is relocated, and relocating it doesn't make it apply behind your back.
+// Every setting is now live in the inspector, so there is nothing to batch. Old callers that
+// "open all settings" get the inspector's filter focused instead.
 
 const Drawer = {
-  _snap: null,
+  isOpen() { return false; },
+  toggle() { this.open(); },
+  open() { Inspector.focus('all'); document.getElementById('insp-filter')?.focus(); },
+  close() {},
+  revert() {},
+  apply() { Settings.save(); UI.syncTray(); if (State.meshData) UI.generateModel(); },
+  _syncPending() { Inspector.syncChanged(); },
+};
 
-  _fields() {
-    return document.querySelectorAll('#side-panel input[id]:not([data-nosave]), #side-panel select[id]:not([data-nosave])');
+// ═══════════════════════════════════════════════
+//  INSPECTOR  (every setting, one filterable list)
+// ═══════════════════════════════════════════════
+//
+// Groups fold, the rail narrows the list to one group, the filter narrows it to matching rows,
+// and each group counts how many of its controls differ from the page defaults (the HTML's own
+// value/checked/selected attributes) with a one-click reset.
+
+const Inspector = {
+  current: 'all',
+  TITLES: { all: 'All settings', area: 'Area', terrain: 'Terrain', color: 'Color', water: 'Water',
+            features: 'Features', compose: 'Compose', output: 'Output' },
+
+  groups() { return [...document.querySelectorAll('.insp-group')]; },
+  _fields(root) {
+    return [...root.querySelectorAll('input[id]:not([data-nosave]), select[id]:not([data-nosave])')]
+      .filter(el => el.type !== 'file');
   },
-
-  isOpen() { return document.body.classList.contains('drawer-open'); },
-  toggle() { this.isOpen() ? this.close() : this.open(); },
-
-  open() {
-    this._snap = {};
-    this._fields().forEach(el => { this._snap[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
-    document.body.classList.add('drawer-open');
-    document.getElementById('btn-drawer')?.classList.add('is-active');
-    this._syncPending();
+  _default(el) {
+    if (el.type === 'checkbox') return el.defaultChecked;
+    if (el.tagName === 'SELECT') {
+      const o = [...el.options].find(o => o.defaultSelected) || el.options[0];
+      return o ? o.value : '';
+    }
+    return el.defaultValue;
   },
+  _now(el) { return el.type === 'checkbox' ? el.checked : el.value; },
+  // Colour inputs report lowercase hex whatever the markup says, so compare case-insensitively.
+  _changed(root) { return this._fields(root).filter(el => String(this._now(el)).toLowerCase() !== String(this._default(el)).toLowerCase()); },
 
-  close() {
-    document.body.classList.remove('drawer-open');
-    document.getElementById('btn-drawer')?.classList.remove('is-active');
-  },
-
-  _pendingCount() {
-    if (!this._snap) return 0;
-    let n = 0;
-    this._fields().forEach(el => {
-      const now = el.type === 'checkbox' ? el.checked : el.value;
-      if (el.id in this._snap && this._snap[el.id] !== now) n++;
+  init() {
+    // Long explanatory hints become tooltips: the row stays one line, the words stay reachable.
+    document.querySelectorAll('#side-panel label').forEach(l => {
+      const h = l.querySelector('.hint');
+      if (h && h.textContent.trim()) { l.title = h.textContent.replace(/[()]/g, '').trim(); l.classList.add('has-tip'); }
     });
-    return n;
-  },
-
-  _syncPending() {
-    const el = document.getElementById('drawer-pending');
-    if (!el) return;
-    const n = this._pendingCount();
-    el.textContent = n ? `${n} change${n === 1 ? '' : 's'} pending` : 'No changes pending';
-  },
-
-  // Revert restores the snapshot and keeps the drawer open, so a mis-click costs nothing.
-  revert() {
-    if (!this._snap) return;
-    this._fields().forEach(el => {
-      if (!(el.id in this._snap)) return;
-      if (el.type === 'checkbox') el.checked = !!this._snap[el.id];
-      else el.value = this._snap[el.id];
-      el.dispatchEvent(new Event((el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input'));
+    this.groups().forEach(g => {
+      const t = g.querySelector('.ig-toggle');
+      t.addEventListener('click', () => this.toggle(g));
+      const r = g.querySelector('.ig-reset');
+      r.addEventListener('click', e => { e.stopPropagation(); this.resetGroup(g); });
+      t.setAttribute('aria-expanded', String(!g.classList.contains('collapsed')));
     });
-    Settings.save();
-    UI.syncTray();
-    this._syncPending();
+    const f = document.getElementById('insp-filter');
+    f.addEventListener('input', () => this.filter(f.value));
+    f.addEventListener('keydown', e => { if (e.key === 'Escape') { f.value = ''; this.filter(''); f.blur(); e.stopPropagation(); } });
+    const panel = document.getElementById('side-panel');
+    const sync = () => this.syncChanged();
+    panel.addEventListener('input', sync);
+    panel.addEventListener('change', sync);
+    this.syncChanged();
   },
 
-  apply() {
-    const n = this._pendingCount();
+  toggle(g, open) {
+    const willOpen = open ?? g.classList.contains('collapsed');
+    g.classList.toggle('collapsed', !willOpen);
+    g.querySelector('.ig-toggle').setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) this._animate(g);
     Settings.save();
-    this.close();
-    UI.syncTray();
-    if (n && State.meshData) UI.generateModel();
-    else if (n) toast(`${n} setting${n === 1 ? '' : 's'} saved — generate to see them`);
+  },
+
+  // Rows rise in a short stagger — the anime.js feel, done with one class and a CSS variable.
+  _animate(g) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    [...g.querySelectorAll('.ig-body > *')].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 14)));
+    g.classList.remove('anim'); void g.offsetWidth; g.classList.add('anim');
+    clearTimeout(g._animT); g._animT = setTimeout(() => g.classList.remove('anim'), 900);
+  },
+
+  focus(id) {
+    this.current = id;
+    document.querySelectorAll('.rail-btn').forEach(b => b.classList.toggle('active', b.dataset.g === id));
+    document.getElementById('insp-title').textContent = this.TITLES[id] || 'All settings';
+    this.groups().forEach(g => {
+      const show = id === 'all' || g.dataset.g === id;
+      g.hidden = !show;
+      if (show && id !== 'all') { g.classList.remove('collapsed'); g.querySelector('.ig-toggle').setAttribute('aria-expanded', 'true'); this._animate(g); }
+    });
+    document.getElementById('insp-scroll').scrollTop = 0;
+    this.filter(document.getElementById('insp-filter').value);
+  },
+
+  filter(q) {
+    q = (q || '').trim().toLowerCase();
+    const panel = document.getElementById('side-panel');
+    panel.classList.toggle('filtering', !!q);
+    let shown = 0;
+    this.groups().forEach(g => {
+      const inScope = this.current === 'all' || g.dataset.g === this.current;
+      const rows = g.querySelectorAll('.prop, .input-group, .threshold-row, .row, .input-row, #std-colors, .frame-chip');
+      if (!q) { rows.forEach(r => r.classList.remove('f-hide')); g.hidden = !inScope; return; }
+      const groupHit = g.querySelector('.ig-label').textContent.toLowerCase().includes(q);
+      let n = 0;
+      rows.forEach(r => {
+        const text = (r.textContent + ' ' + (r.dataset.k || '') + ' ' +
+          [...r.querySelectorAll('[aria-label]')].map(x => x.getAttribute('aria-label')).join(' ')).toLowerCase();
+        const hit = groupHit || text.includes(q);
+        r.classList.toggle('f-hide', !hit);
+        if (hit && r.offsetParent !== null) n++;
+      });
+      // A matching row inside a matching container must not be hidden by its parent.
+      g.querySelectorAll('.f-hide').forEach(r => { if (r.querySelector('.prop:not(.f-hide), .input-group:not(.f-hide), .threshold-row:not(.f-hide)')) r.classList.remove('f-hide'); });
+      g.hidden = !inScope || n === 0;
+      if (n) g.classList.remove('collapsed');
+      shown += n;
+    });
+    document.getElementById('insp-empty').hidden = !q || shown > 0;
+  },
+
+  syncChanged() {
+    let total = 0;
+    this.groups().forEach(g => {
+      const n = this._changed(g).length; total += n;
+      const r = g.querySelector('.ig-reset');
+      r.hidden = n === 0;
+      r.textContent = `${n} changed · Reset`;
+      const rb = document.querySelector(`.rail-btn[data-g="${g.dataset.g}"]`);
+      if (rb) {
+        let dot = rb.querySelector('.rail-dot');
+        if (n && !dot) { dot = document.createElement('span'); dot.className = 'rail-dot'; rb.appendChild(dot); }
+        if (!n && dot) dot.remove();
+      }
+    });
+    const nAll = this._fields(document.getElementById('side-panel')).length;
+    document.getElementById('insp-count').textContent = `${nAll} settings · ${total} changed`;
+    const p = document.getElementById('drawer-pending');
+    if (p) p.textContent = total ? `${total} changed from defaults` : 'All defaults';
+  },
+
+  // Put every control in a group back to its page default and fire its own handler, the same
+  // way Settings.restore does, so dependent visibility and readouts follow.
+  resetGroup(g) {
+    const els = this._changed(g);
+    els.forEach(el => { if (el.type === 'checkbox') el.checked = this._default(el); else el.value = this._default(el); });
+    els.forEach(el => el.dispatchEvent(new Event((el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input', { bubbles: true })));
+    if (g.querySelector('#frame-style')) _syncFrameChip();
+    Settings.save(); UI.syncTray(); UI.markStale();
+    if (window._sweepRanges) window._sweepRanges();
+    this.syncChanged();
+    toast(`${g.querySelector('.ig-label').textContent} reset to defaults`);
+  },
+};
+
+// ═══════════════════════════════════════════════
+//  WORKSPACE  (map | model split, view switch, keyboard)
+// ═══════════════════════════════════════════════
+
+const Workspace = {
+  KEY: 'terraprint-split',
+  view: 'split',
+
+  init() {
+    let split = 50;
+    try { split = parseFloat(localStorage.getItem(this.KEY)) || 50; } catch (e) {}
+    this._setSplit(split);
+    const h = document.getElementById('split-handle');
+    h.addEventListener('pointerdown', e => this._drag(e));
+    h.addEventListener('dblclick', () => { this._setSplit(50); this._relayout(); });
+    h.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      this._setSplit(this._split + (e.key === 'ArrowLeft' ? -4 : 4)); this._relayout();
+    });
+
+    window.addEventListener('keydown', e => {
+      const mod = e.metaKey || e.ctrlKey;
+      const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); const f = document.getElementById('insp-filter'); f.focus(); f.select(); }
+      else if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); UI.generateModel(); }
+      else if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); ExportDialog.open(); }
+      else if (e.key === '/' && !typing && !mod) { e.preventDefault(); document.getElementById('search-input').focus(); }
+    });
+  },
+
+  _split: 50,
+  _setSplit(p) {
+    this._split = Math.max(22, Math.min(78, p));
+    document.getElementById('app-body').style.setProperty('--split', this._split);
+    const h = document.getElementById('split-handle');
+    h.setAttribute('aria-valuenow', String(Math.round(this._split)));
+    try { localStorage.setItem(this.KEY, String(this._split)); } catch (e) {}
+  },
+
+  _drag(e) {
+    const body = document.getElementById('app-body');
+    const box = body.getBoundingClientRect();
+    const h = e.currentTarget;
+    h.setPointerCapture(e.pointerId);
+    h.classList.add('dragging');
+    document.body.classList.add('splitting');
+    let raf = 0;
+    const move = ev => {
+      this._setSplit((ev.clientX - box.left) / box.width * 100);
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; this._relayout(); });
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up);
+      h.classList.remove('dragging'); document.body.classList.remove('splitting');
+      this._relayout();
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+  },
+
+  _relayout() {
+    if (typeof map !== 'undefined' && map) map.invalidateSize();
+    try { Preview.resize(); } catch (e) {}
+  },
+
+  setView(v) {
+    if (Preview.isFullscreen) Preview.exitFullscreen();
+    this.view = v;
+    document.body.classList.toggle('view-map', v === 'map');
+    document.body.classList.toggle('view-model', v === 'model');
+    document.querySelectorAll('.seg-view button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    void document.body.offsetHeight;
+    this._relayout();
   },
 };
 
@@ -11361,7 +11615,8 @@ function initApp() {
   try { Preview.init(); } catch (e) { console.warn('3D preview unavailable (WebGL):', e && e.message); }
   Settings.restore();   // after MapModule.init so setBaseImagery targets a live map
   Settings.attach();
-  Tray.restore();
+  Inspector.init();
+  Workspace.init();
 
   // Slider fills: paint the accent fill by setting --pct from the value (WebKit needs it;
   // Firefox uses ::-moz-range-progress natively). One delegated listener covers every range,
@@ -11392,7 +11647,9 @@ function initApp() {
   const syncStepSummaries = () => {
     const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
     const v = (id, d) => document.getElementById(id)?.value ?? d;
-    set('sum-model', `contours every ${v('step-interval', 100)} m`);
+    set('sum-area', `${v('print-size', 150)} mm` + (document.getElementById('tiling-enable')?.checked ? ` · ${v('tile-cols', 2)}×${v('tile-rows', 2)} tiles` : ''));
+    set('sum-model', `${parseFloat(v('vert-exag', 2)).toFixed(1)}× · ${v('mesh-res', 512)} smp · ${v('base-height', 4)} mm base`);
+    set('sum-water', document.getElementById('water-detect')?.checked ? `${v('water-depth', 2)} mm deep` : 'off');
     set('sum-printer', `${v('bed-size', 256)} mm bed · $${v('filament-cost', 25)}/kg`);
     const advOn = document.getElementById('adv-colors-on')?.checked;
     const src = advOn ? (document.getElementById('adv-source')?.value || 'elevation') : 'elevation';
