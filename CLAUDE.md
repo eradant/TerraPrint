@@ -46,7 +46,10 @@ Rough pipeline order:
 2. **Map + selection**: `MapModule` (Leaflet init, draw controls, imagery-source switching),
    `Geocode` (place search), `IMAGERY_SOURCES` (EOX Sentinel-2 vs. USGS NAIP), `drawTileGrid`,
    `Permalink` (URL hash `#r=s,w,n,e` / `#c=lat,lng,radius` mirrors the selection; written from
-   `UI.updateSelectionInfo`, restored in `initApp`).
+   `UI.updateSelectionInfo`, restored in `initApp`; `#q=46121-G7` for a USGS quad).
+   `Quads` (USGS 7.5′ quad grid overlay from the carto.nationalmap.gov map-index service; a picked
+   quad is an exact-bounds rect selection plus `State.quad`, honoured only while `Quads.active()`
+   matches the selection; caps Print size at 220 mm and feeds frame/poster titles + filenames).
 3. **Fetching**: `Elevation` (AWS Terrarium PNG tiles → Float32 heightmap; `terrainZoomForBounds`
    picks z11–z15 by selection span), `Satellite` (basemap RGB extraction), `Landcover`
    (Esri/Impact Observatory Sentinel-2 LULC), `WaterDetection`, `Buildings` (OSM), `Gpx`, `Boundaries`.

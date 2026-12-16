@@ -836,6 +836,32 @@ canvas#preview-canvas { width: 100%; height: 100%; display: block; }
 }
 .bnd-popup-cls .dot { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
 
+/* ─── USGS quad overlay ─── */
+#quad-toggle {
+  position: absolute; left: 12px; top: 40px; z-index: 700;
+  font: 500 10px var(--font-body); letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--text-3); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 8px; cursor: pointer; white-space: nowrap;
+  transition: border-color 120ms var(--ease-mech), color 120ms var(--ease-mech);
+}
+#quad-toggle:hover { border-color: var(--text-4); color: var(--text-2); }
+#quad-toggle[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-tint); border-color: var(--accent-line); }
+#quad-toggle .qt-note { color: var(--text-4); text-transform: none; letter-spacing: 0; }
+.quad-label {
+  transform: translate(-50%, -50%); pointer-events: none; text-align: center; white-space: nowrap;
+  color: #eef0f8; text-shadow: 0 0 3px rgba(0,0,0,0.9), 0 0 1px rgba(0,0,0,1);
+}
+.quad-label span { display: block; font: 600 10px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; }
+.quad-label small { display: block; font: 400 9px var(--mono); color: #c6c9d8; margin-top: 1px; }
+.quad-popup { min-width: 200px; }
+.quad-meta { font-size: 11px; color: var(--text-3); margin-bottom: 10px; }
+.quad-size-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); cursor: default; }
+.quad-size-row span:first-child { flex: 1; }
+.quad-size-row input { width: 64px; font-family: var(--mono); text-align: right; }
+.quad-dims { font-size: 11px; color: var(--text-4); margin: 6px 0 10px; min-height: 14px; }
+.quad-actions { display: flex; gap: 6px; }
+.quad-actions .btn { flex: 1; }
+
 /* Legend swatch beside each protected-area toggle — the colour that layer draws on the map. */
 .bnd-key { width: 11px; height: 11px; border-radius: 3px; flex: 0 0 auto; box-shadow: var(--swatch-ring); }
 
@@ -1198,6 +1224,8 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
   <div class="half half-map" id="map-container">
     <div id="map"></div>
     <span class="vp-badge" id="source-badge" style="left:12px;top:11px;">Source · Sentinel-2</span>
+    <button type="button" id="quad-toggle" aria-pressed="false" onclick="Quads.toggle()"
+      title="Overlay the USGS 7.5′ (1:24,000) topographic quadrangle grid — click a quad to print it">USGS quads<span class="qt-note"></span></button>
     <div id="draw-hint" aria-hidden="true">
       <div class="dh-box"><i></i><i></i><i></i><i></i></div>
       <div class="dh-title">Drag a box over the terrain you want</div>
@@ -2366,6 +2394,7 @@ const State = {
   selectedBounds: null,    // L.LatLngBounds of current selection
   selectionShape: 'rect',  // 'rect' | 'circle' | 'boundary' — masks the tile to a disc / park outline
   boundaryPoly: null,      // { name, outers:[[{lat,lon}…]], inners:[…] } for a cutout selection
+  quad: null,              // USGS 7.5′ quad last picked {code,name,st,state,s,w,n,e}; see Quads.active()
   engraveBoundaries: null, // [[{lat,lon}…]…] boundary polylines to engrave into the print
   customRect: null,        // Leaflet rectangle layer for custom draw
   elevationData: null,     // {width, height, data: Float32Array, bounds}
@@ -2651,6 +2680,10 @@ function exportName(ext, midfix = '') {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   let slug = slugify(document.getElementById('poster-title')?.value
                   || document.getElementById('frame-title')?.value || '');
+  if (!slug && typeof Quads !== 'undefined' && Quads.active()) {
+    const q = Quads.active();
+    slug = slugify(`${q.name} ${q.st}`);   // "mount-rainier-west-wa"
+  }
   if (!slug && typeof State !== 'undefined' && State.boundaryPoly?.name) slug = slugify(State.boundaryPoly.name);
   if (!slug && typeof Geocode !== 'undefined' && (Geocode.lastName || Geocode.lastQuery))
     slug = slugify(Geocode.lastName || Geocode.lastQuery);
@@ -2770,6 +2803,7 @@ const MapModule = {
 
     tileGridLayer = L.layerGroup().addTo(map);
     Boundaries.init();
+    Quads.init();
   }
 };
 
@@ -2785,7 +2819,10 @@ const Permalink = {
     if (!this._ready) return;
     let h = '';
     const b = State.selectedBounds, lyr = State.customRect;
-    if (b && State.selectionShape === 'rect') {
+    const q = typeof Quads !== 'undefined' ? Quads.active() : null;
+    if (q) {
+      h = '#q=' + q.code;              // a quad link reopens the named quad, not just its box
+    } else if (b && State.selectionShape === 'rect') {
       h = '#r=' + [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(v => v.toFixed(5)).join(',');
     } else if (b && State.selectionShape === 'circle' && lyr && lyr.getLatLng) {
       const c = lyr.getLatLng();
@@ -2798,6 +2835,14 @@ const Permalink = {
   // Returns true when a selection was restored from the hash.
   restore() {
     this._ready = true;
+    const qm = /^#q=([0-9]{5}-[A-H][1-8])$/.exec(location.hash || '');
+    if (qm && map && drawnItems) {
+      // Async (one index lookup); the selection lands a moment after load.
+      Quads.byCode(qm[1])
+        .then(q => q ? Quads.select(q) : toast(`USGS quad ${qm[1]} not found.`))
+        .catch(() => toast(`Couldn't reach the USGS quad index for ${qm[1]} — try reloading.`, 6000));
+      return true;
+    }
     const m = /^#([rc])=([-\d.,]+)$/.exec(location.hash || '');
     if (!m || !map || !drawnItems) return false;
     const v = m[2].split(',').map(Number);
@@ -4652,6 +4697,258 @@ const Boundaries = {
     drawTileGrid();
     toast(`Cutout set: ${State.boundaryPoly.name}`);
   },
+};
+
+// ═══════════════════════════════════════════════
+//  USGS QUADS  (7.5-minute / 1:24,000 quadrangle grid overlay → one-click model)
+// ═══════════════════════════════════════════════
+//
+// The quad grid comes from USGS's own map-index service (keyless, CORS-enabled): every
+// 7.5′ × 7.5′ cell with its official name, state and map code ("46121-G7"). A quad is a
+// rectangle on a 1/8° lattice, so selecting one is just a rect selection with exact bounds —
+// everything downstream (mesh, tiling, export) works unchanged. The quad's identity rides on
+// State.quad and is honoured only while the selection still equals its bounds (Quads.active),
+// so drawing a new box, editing, or picking a park quietly drops it without bookkeeping.
+const Quads = {
+  SERVICE: 'https://carto.nationalmap.gov/arcgis/rest/services/map_indices/MapServer/10/query',
+  MIN_ZOOM: 9,         // grid below this is too dense to read or click
+  LABEL_ZOOM: 11,      // cells are ~180 px wide from here — room for a name
+  MAX_MM: 220,         // longest printed side for a quad model
+  KEY: 'terraprint-quads-on',
+
+  _on: false,
+  _layer: null,
+  _cells: new Map(),   // map code → cell (accumulates; the grid never changes)
+  _fetched: [],        // bboxes already queried {s,w,n,e}
+  _t: null,
+  _token: 0,
+
+  init() {
+    if (!map) return;
+    this._layer = L.layerGroup().addTo(map);
+    map.on('moveend', () => { if (this._on) { clearTimeout(this._t); this._t = setTimeout(() => this._tick(), 350); } });
+    let saved = null;
+    try { saved = localStorage.getItem(this.KEY); } catch (e) {}
+    if (saved === '1') this.toggle(true);
+    else this._syncButton('');
+  },
+
+  toggle(force) {
+    this._on = typeof force === 'boolean' ? force : !this._on;
+    try { localStorage.setItem(this.KEY, this._on ? '1' : '0'); } catch (e) {}
+    if (!this._on) { this._layer?.clearLayers(); map?.closePopup(); this._syncButton(''); return; }
+    this._tick();
+  },
+
+  _syncButton(note) {
+    const btn = document.getElementById('quad-toggle');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', this._on ? 'true' : 'false');
+    btn.querySelector('.qt-note').textContent = note ? ' · ' + note : '';
+  },
+
+  // The quad the current selection IS, or null. Compared at ~1 cm so float noise can't drop it.
+  active() {
+    const q = State.quad, b = State.selectedBounds;
+    if (!q || !b || State.selectionShape !== 'rect') return null;
+    const eq = (a, c) => Math.abs(a - c) < 1e-7;
+    return eq(b.getSouth(), q.s) && eq(b.getNorth(), q.n) && eq(b.getWest(), q.w) && eq(b.getEast(), q.e) ? q : null;
+  },
+
+  // Index geometry carries a ~1e-5° datum offset from the nominal 1/8° lattice; snap to the
+  // lattice when within 1e-3° so adjacent quads share exact edges (seamless multi-quad tiling).
+  _snap(v) { const g = Math.round(v * 8) / 8; return Math.abs(g - v) < 1e-3 ? g : +v.toFixed(6); },
+
+  _cellFrom(f) {
+    const a = f.attributes || {}, rings = f.geometry?.rings;
+    if (!a.CELL_MAPCODE || !rings || !rings.length) return null;
+    let s = Infinity, n = -Infinity, w = Infinity, e = -Infinity;
+    for (const r of rings) for (const [x, y] of r) {
+      if (y < s) s = y; if (y > n) n = y; if (x < w) w = x; if (x > e) e = x;
+    }
+    return {
+      code: a.CELL_MAPCODE, name: a.CELL_NAME || a.CELL_MAPCODE,
+      st: a.STATE_ALPHA || '', state: a.PRIMARY_STATE || '',
+      s: this._snap(s), n: this._snap(n), w: this._snap(w), e: this._snap(e),
+    };
+  },
+
+  async _query(params) {
+    const qs = new URLSearchParams({
+      outFields: 'CELL_NAME,CELL_MAPCODE,STATE_ALPHA,PRIMARY_STATE',
+      returnGeometry: 'true', outSR: '4326', geometryPrecision: '6', f: 'json', ...params,
+    });
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const resp = await fetch(this.SERVICE + '?' + qs, { signal: ctl.signal });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error.message || 'query failed');
+      return (data.features || []).map(f => this._cellFrom(f)).filter(Boolean);
+    } finally { clearTimeout(timer); }
+  },
+
+  // One quad by map code (used by #q= share links).
+  async byCode(code) {
+    if (this._cells.has(code)) return this._cells.get(code);
+    if (!/^[0-9]{5}-[A-H][1-8]$/.test(code)) return null;
+    const cells = await this._query({ where: `CELL_MAPCODE='${code}'` });
+    for (const c of cells) this._cells.set(c.code, c);
+    return cells.find(c => c.code === code) || null;
+  },
+
+  _covered(v) {
+    return this._fetched.some(b => v.getSouth() >= b.s && v.getNorth() <= b.n && v.getWest() >= b.w && v.getEast() <= b.e);
+  },
+
+  async _tick() {
+    if (!this._on || !this._layer) return;
+    if (map.getZoom() < this.MIN_ZOOM) { this._layer.clearLayers(); this._syncButton('zoom in'); return; }
+    const view = map.getBounds();
+    if (!this._covered(view)) {
+      const pad = view.pad(0.3), token = ++this._token;
+      this._syncButton('loading…');
+      try {
+        const cells = await this._query({
+          geometry: [pad.getWest(), pad.getSouth(), pad.getEast(), pad.getNorth()].map(v => v.toFixed(5)).join(','),
+          geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+        });
+        for (const c of cells) this._cells.set(c.code, c);
+        this._fetched.push({ s: pad.getSouth(), n: pad.getNorth(), w: pad.getWest(), e: pad.getEast() });
+        if (this._fetched.length > 40) this._fetched.shift();
+      } catch (e) {
+        console.warn('USGS quad index failed:', e);
+        if (token === this._token) this._syncButton('unavailable');
+        return;
+      }
+      if (token !== this._token || !this._on) return;
+    }
+    this._render(map.getBounds());
+  },
+
+  _render(view) {
+    this._layer.clearLayers();
+    const v = view.pad(0.1), labels = map.getZoom() >= this.LABEL_ZOOM, act = this.active();
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let shown = 0;
+    for (const q of this._cells.values()) {
+      if (q.n < v.getSouth() || q.s > v.getNorth() || q.e < v.getWest() || q.w > v.getEast()) continue;
+      shown++;
+      const isAct = act && act.code === q.code;
+      const rect = L.rectangle([[q.s, q.w], [q.n, q.e]], {
+        color: '#e3e5f0', weight: 1, opacity: isAct ? 0 : 0.5,
+        fill: true, fillColor: ACCENT_FILL_INK, fillOpacity: 0,
+      }).addTo(this._layer);
+      rect.on('mouseover', () => rect.setStyle({ color: ACCENT_INK, opacity: 0.95, weight: 1.5, fillOpacity: 0.08 }));
+      rect.on('mouseout',  () => rect.setStyle({ color: '#e3e5f0', opacity: isAct ? 0 : 0.5, weight: 1, fillOpacity: 0 }));
+      rect.on('click', ev => this._popup(q, ev.latlng));
+      if (labels) {
+        L.marker([(q.s + q.n) / 2, (q.w + q.e) / 2], {
+          interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'quad-label', iconSize: null,
+            html: `<span>${esc(q.name)}</span><small>${esc(q.code)}</small>` }),
+        }).addTo(this._layer);
+      }
+    }
+    this._syncButton(shown ? '' : 'US only');
+  },
+
+  // Printed footprint for a quad at a given longest side — the same aspect rule MeshGen uses.
+  _dims(q, sizeMm) {
+    const cosLat = Math.cos((q.s + q.n) / 2 * Math.PI / 180);
+    const gw = (q.e - q.w) * cosLat, gh = q.n - q.s;
+    const wMm = gw >= gh ? sizeMm : sizeMm * gw / gh;
+    const hMm = gw >= gh ? sizeMm * gh / gw : sizeMm;
+    const scale = Math.max(gw, gh) * 111320 * 1000 / sizeMm;   // real mm per printed mm
+    return { wMm, hMm, scale };
+  },
+
+  _readout(code) {
+    const q = this._cells.get(code), el = document.getElementById('quad-size');
+    const out = document.getElementById('quad-dims');
+    if (!q || !el || !out) return;
+    let v = parseFloat(el.value);
+    if (!isFinite(v)) { out.textContent = '—'; return; }
+    v = Math.max(50, Math.min(this.MAX_MM, v));
+    const d = this._dims(q, v);
+    out.textContent = `${d.wMm.toFixed(0)} × ${d.hMm.toFixed(0)} mm · scale 1:${(Math.round(d.scale / 100) * 100).toLocaleString()}`;
+  },
+
+  _popup(q, latlng) {
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const cur = parseFloat(document.getElementById('print-size')?.value) || 150;
+    const size = Math.max(50, Math.min(this.MAX_MM, cur));
+    const html = `<div class="quad-popup">`
+      + `<div class="bnd-popup-title">${esc(q.name)}${q.st ? ', ' + esc(q.st) : ''}</div>`
+      + `<div class="quad-meta">USGS 7.5′ quad · <span class="mono">${esc(q.code)}</span></div>`
+      + `<label class="quad-size-row" for="quad-size"><span>Print size</span>`
+      +   `<input type="number" id="quad-size" data-nosave min="50" max="${this.MAX_MM}" step="5" value="${size}" `
+      +   `oninput="Quads._readout('${q.code}')" onkeydown="if(event.key==='Enter')Quads.pick('${q.code}',true)">`
+      +   `<span class="kr-unit">mm</span></label>`
+      + `<div class="quad-dims mono" id="quad-dims"></div>`
+      + `<div class="quad-actions">`
+      +   `<button class="btn btn-sm btn-primary" onclick="Quads.pick('${q.code}',true)">Generate</button>`
+      +   `<button class="btn btn-sm" onclick="Quads.pick('${q.code}',false)">Select only</button>`
+      + `</div></div>`;
+    L.popup({ maxWidth: 260 }).setLatLng(latlng).setContent(html).openOn(map);
+    this._readout(q.code);
+  },
+
+  // Adopt a quad: exact-bounds rect selection, print size from the popup (≤ 220 mm), and
+  // optionally run Generate straight away.
+  pick(code, generate) {
+    const q = this._cells.get(code);
+    if (!q) return;
+    let size = parseFloat(document.getElementById('quad-size')?.value);
+    if (!isFinite(size)) size = parseFloat(document.getElementById('print-size')?.value) || 150;
+    size = Math.max(50, Math.min(this.MAX_MM, Math.round(size / 5) * 5));
+    this.select(q, size);
+    if (generate) UI.generateModel();
+  },
+
+  select(q, sizeMm = null) {
+    const b = L.latLngBounds([[q.s, q.w], [q.n, q.e]]);
+    drawnItems.clearLayers();
+    const layer = L.rectangle(b, { color: ACCENT_INK, weight: 1.5, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 });
+    drawnItems.addLayer(layer);
+    State.selectedBounds = b;
+    State.selectionShape = 'rect';
+    State.boundaryPoly = null;
+    State.customRect = layer;
+    State.quad = q;
+    map.closePopup();
+    map.fitBounds(b, { padding: [40, 40] });
+    if (sizeMm) {
+      const ps = document.getElementById('print-size');
+      ps.max = String(this.MAX_MM);
+      ps.value = String(sizeMm);
+      ps.dispatchEvent(new Event('input', { bubbles: true }));   // captions, persistence, stale flag
+    }
+    UI.updateSelectionInfo();
+    drawTileGrid();
+    UI.markStale();
+    if (typeof Poster !== 'undefined') { Poster._syncTitle(); Poster.refresh(); }
+  },
+
+  // Called from UI.updateSelectionInfo on every selection change: the Print size knob is capped
+  // at 220 mm while a quad is the selection, and returns to its normal range otherwise.
+  syncActive() {
+    const ps = document.getElementById('print-size');
+    if (ps) {
+      const want = this.active() ? String(this.MAX_MM) : '300';
+      if (ps.max !== want) {
+        const before = ps.value;
+        ps.max = want;
+        if (ps.value !== before) ps.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    if (this._on && this._layer && map && map.getZoom() >= this.MIN_ZOOM) this._render(map.getBounds());
+  },
+
+  // Frame / poster wording for the active quad.
+  title(q)    { return q ? `${q.name}${q.st ? ', ' + q.st : ''}` : ''; },
+  subtitle(q) { return q ? `USGS 7.5-minute quadrangle · ${q.code}` : ''; },
 };
 
 // ═══════════════════════════════════════════════
@@ -7105,7 +7402,7 @@ const ThreeMFExport = {
     // Collect requested items, then lay out per wall (two items on one wall stack vertically).
     const items = [];
     if (document.getElementById('frame-title-on')?.checked) {
-      const t = (document.getElementById('frame-title')?.value || '').trim();
+      const t = (document.getElementById('frame-title')?.value || '').trim() || Quads.title(mesh.quad);
       if (t) items.push({ text: t, name: 'Edge title', hex: '#F5F5F5',
         wall: document.getElementById('edge-title-side')?.value || 'front' });
     }
@@ -7215,14 +7512,15 @@ const ThreeMFExport = {
     };
 
     // Title
+    // Typed text wins; a model generated from a USGS quad otherwise carries its own name.
     if (document.getElementById('frame-title-on')?.checked) {
-      const title = (document.getElementById('frame-title')?.value || '').trim();
+      const title = (document.getElementById('frame-title')?.value || '').trim() || Quads.title(mesh.quad);
       const used = addText(title, 'Title', '#F5F5F5', 9);
       if (used) cursorY -= used + 3 * S;
     }
     // Subtitle (smaller, directly under the title)
     if (document.getElementById('frame-subtitle-on')?.checked) {
-      const sub = (document.getElementById('frame-subtitle')?.value || '').trim();
+      const sub = (document.getElementById('frame-subtitle')?.value || '').trim() || Quads.subtitle(mesh.quad);
       const used = addText(sub, 'Subtitle', '#DADADA', 6);
       if (used) cursorY -= used + 4 * S;
     }
@@ -8571,7 +8869,8 @@ const Poster = {
 
   // What the title would be with no manual text anywhere — follows the current selection.
   _autoTitle() {
-    return (State.selectionShape === 'boundary' && State.boundaryPoly?.name)
+    return Quads.title(Quads.active())
+        || (State.selectionShape === 'boundary' && State.boundaryPoly?.name)
         || (typeof Geocode !== 'undefined' && (Geocode.lastName || Geocode.lastQuery))
         || State.gpxTrack?.name
         || (State.meshData && ThreeMFExport._coordString(State.meshData))
@@ -8581,6 +8880,8 @@ const Poster = {
   // Middle components of the resolved place read as a natural subtitle
   // ("Crater Lake, Klamath County, Oregon, United States" → "Klamath County, Oregon").
   _autoSubtitle() {
+    const q = Quads.active();
+    if (q) return Quads.subtitle(q);
     const place = (typeof Geocode !== 'undefined' && Geocode.lastPlace) || '';
     if (!place) return '';
     const parts = place.split(',').map(s => s.trim())
@@ -9174,7 +9475,7 @@ const Poster = {
       boundaryPoly: mesh.selectionShape === 'boundary' && State.boundaryPoly
         ? PosterDoc._decimatePoly(State.boundaryPoly) : null,
       place: (typeof Geocode !== 'undefined' && Geocode.lastPlace) || '',
-      title: this._v('poster-title') || this._v('frame-title') || '',
+      title: this._v('poster-title') || this._v('frame-title') || Quads.title(Quads.active()) || '',
       printSize: parseFloat(document.getElementById('print-size')?.value) || 150,
       digest: this._digest(mesh),
     });
@@ -9605,6 +9906,7 @@ const UI = {
     this._syncEmptyStates();
     this.syncTray();
     Ledger.render();
+    Quads.syncActive();       // 220 mm cap + grid highlight follow the selection
     Permalink.write();        // every selection change funnels through here
 
     const mg = document.getElementById('map-marginalia');
@@ -9618,8 +9920,10 @@ const UI = {
     const b = State.selectedBounds;
     const geo = (v, pos, neg) => `${Math.abs(v).toFixed(3)}°${v >= 0 ? pos : neg}`;
     const coordStr = `${geo(b.getSouth(),'N','S')}–${geo(b.getNorth(),'N','S')}  ·  ${geo(b.getWest(),'E','W')}–${geo(b.getEast(),'E','W')}`;
+    const quad = Quads.active();
     if (mg) mg.textContent = State.selectionShape === 'boundary' && State.boundaryPoly
       ? `${State.boundaryPoly.name}  ·  ${coordStr}`
+      : quad ? `${Quads.title(quad)} quad  ·  ${quad.code}  ·  ${coordStr}`
       : coordStr;
 
     const m = this._selectionMetrics();
@@ -9649,9 +9953,13 @@ const UI = {
     set('cap-base', `${Math.round(base / 0.2)} layers at 0.2 mm`);
 
     const margin = bed - ps;
-    set('cap-print-size', margin >= 0
+    const quad = Quads.active();
+    const quadNote = quad
+      ? `quad at 1:${(Math.round(Quads._dims(quad, ps).scale / 100) * 100).toLocaleString()} (max ${Quads.MAX_MM} mm) · `
+      : '';
+    set('cap-print-size', quadNote + (margin >= 0
       ? `fits the ${bed.toFixed(0)} mm bed with ${margin.toFixed(0)} mm margin`
-      : `${Math.abs(margin).toFixed(0)} mm wider than the ${bed.toFixed(0)} mm bed`);
+      : `${Math.abs(margin).toFixed(0)} mm wider than the ${bed.toFixed(0)} mm bed`));
 
     // Peak height is only knowable once a mesh exists; before that, say so rather than guess.
     const md = State.meshData;
@@ -9947,6 +10255,7 @@ const UI = {
       State.elevationData = elevationData;
       State.meshData = meshData;
       // Print estimate (filament / time / cost / AMS changes) — computed once, cached, shown in the card.
+      meshData.quad = Quads.active();   // frame title/subtitle fall back to the quad's identity
       try { meshData.printEstimate = PrintEstimate.compute(meshData); } catch (e) { console.warn('Print estimate failed:', e); }
       // The poster's aperture is sized from meshW/meshH, so a fresh mesh re-sizes it, and the
       // "Add current model" button becomes available.
@@ -10361,7 +10670,7 @@ const ExportDialog = {
     const maxZ = (md.maxElev - md.minElev) * md.elevScale + md.baseHeight;
     const name = document.getElementById('poster-title')?.value
               || document.getElementById('frame-title')?.value
-              || Geocode.lastName || 'Selection';
+              || Quads.title(md.quad) || Geocode.lastName || 'Selection';
     document.getElementById('export-sub').textContent =
       `${name} · ${md.meshW.toFixed(0)} × ${md.meshH.toFixed(0)} × ${maxZ.toFixed(1)} mm`;
 
