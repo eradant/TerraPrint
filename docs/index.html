@@ -2503,10 +2503,6 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       <label for="poster-stats-on" style="margin:0;cursor:pointer;">Elevation &amp; model stats</label>
     </div>
     <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-top:5px;">
-      <input type="checkbox" id="poster-legend-on" checked style="width:15px;height:15px;" onchange="Poster.refresh()">
-      <label for="poster-legend-on" style="margin:0;cursor:pointer;">Band legend</label>
-    </div>
-    <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-top:5px;">
       <input type="checkbox" id="poster-route-on" checked style="width:15px;height:15px;" onchange="Poster.refresh()">
       <label for="poster-route-on" style="margin:0;cursor:pointer;">Route stats <span class="hint" id="poster-route-hint"></span></label>
     </div>
@@ -8148,7 +8144,7 @@ const ThreeMFExport = {
 //   • A full meshData is ~40 MB at res 512 (triElevations/triSlopes are plain Arrays). Six would
 //     be ~240 MB. Six digests are ~2 KB.
 //   • A digest is duck-type-compatible with a meshData for every reader here — _metrics,
-//     _blkElevation, _blkModel and _apPath all work on one unchanged.
+//     _blkFacts and _apPath all work on one unchanged.
 //   • It captures `palette` AT CAPTURE TIME. MeshGen writes its derived k-means colours back into
 //     the shared adv-color-* pickers (4593-4597), so a palette read later would be whatever was
 //     generated last. Capturing at the moment of the click is what makes per-slot colour correct
@@ -9487,8 +9483,8 @@ const Poster = {
   // Decide what goes in the band, how it columnises, and how tall the band must therefore be.
   // Shrinks the type scale only if the content genuinely cannot fit in a sensible band depth.
   _bandPlan(live, mesh, tiles) {
-    const P = this.L.BAND_PAD, G = this.L.BLOCK_GAP, gut = 6;
-    const availW = live.w - 2 * P;
+    const P = this.L.BAND_PAD, G = this.L.BLOCK_GAP;
+    const availW = live.w - 2 * P, gut = Math.max(8, availW * 0.045);
     const hasFooter = this._on('poster-credit-on');
     const titleMul = parseFloat(document.getElementById('poster-title-scale')?.value) || 1;
     const t = this._theme();
@@ -9505,30 +9501,28 @@ const Poster = {
       if (!multi) {
         // ONE tile: the band carries everything. This arm is the n=1 regression surface — it is
         // exactly what shipped, and the golden diff holds it byte-identical.
+        // Scale gets its own column; terrain + model facts (and a route, if any) share the next.
         if (this._on('poster-scale-on'))
-          makers.push({ id: 'scale', mk: (x, y, w) => this._blkScale(x, y, w, t, m, S) });
-        if (this._on('poster-stats-on')) {
-          makers.push({ id: 'elevation', mk: (x, y, w) => this._blkElevation(x, y, w, t, mesh, S) });
-          makers.push({ id: 'model', mk: (x, y, w) => this._blkModel(x, y, w, t, mesh, S) });
-        }
-        if (this._on('poster-legend-on'))
-          makers.push({ id: 'legend', mk: (x, y, w) => this._blkLegend(x, y, w, t, mesh, S) });
+          makers.push({ id: 'scale', col: 0, mk: (x, y, w) => this._blkScale(x, y, w, t, m, S) });
+        if (this._on('poster-stats-on'))
+          makers.push({ id: 'facts', col: 1, mk: (x, y, w) => this._blkFacts(x, y, w, t, mesh, S) });
         if (this._on('poster-route-on') && State.gpxTrack)
-          makers.push({ id: 'route', mk: (x, y, w) => this._blkRoute(x, y, w, t, mesh, S, false) });
+          makers.push({ id: 'route', col: 1, mk: (x, y, w) => this._blkRoute(x, y, w, t, mesh, S, false) });
       } else {
         // MANY tiles: elevation, scale and model are per-tile facts and now live in the captions.
         // Repeating them here would describe one arbitrary tile. The band keeps only what is true
         // of the whole sheet.
-        if (this._on('poster-legend-on'))
-          makers.push({ id: 'legend', mk: (x, y, w) => this._blkLegend(x, y, w, t, this._unionMesh(tiles), S) });
         if (this._on('poster-route-on') && State.gpxTrack)
           makers.push({ id: 'route', mk: (x, y, w) => this._blkRoute(x, y, w, t, mesh, S, true) });
       }
 
       // Column count follows the content: two data blocks per column, never more than two data
       // columns. With nothing switched on the title takes the whole width and can breathe.
-      const dataCols = makers.length === 0 ? 0 : Math.min(2, Math.ceil(makers.length / 2));
-      const fracs = dataCols === 0 ? [1] : dataCols === 1 ? [0.52, 0.48] : [0.46, 0.27, 0.27];
+      // Explicit columns when blocks name one (single tile); otherwise one data column.
+      const explicit = makers.length && makers.every(b => b.col !== undefined);
+      if (explicit) { const used = [...new Set(makers.map(b => b.col))].sort(); makers.forEach(b => { b.col = used.indexOf(b.col); }); }
+      const dataCols = makers.length === 0 ? 0 : explicit ? new Set(makers.map(b => b.col)).size : 1;
+      const fracs = dataCols === 0 ? [1] : dataCols === 1 ? [0.56, 0.44] : [0.42, 0.29, 0.29];
       const totalGut = gut * (fracs.length - 1);
       const widths = fracs.map(f => f * (availW - totalGut));
       const xs = []; let cx = live.x + P;
@@ -9550,6 +9544,7 @@ const Poster = {
       const share = dataCols ? totalH / dataCols : 0;
       let ci = 0;
       measured.forEach((b, i) => {
+        if (explicit) { ci = b.col; cols[ci].blocks.push(b); cols[ci].h += (cols[ci].blocks.length > 1 ? G : 0) + b.h; return; }
         if (ci < dataCols - 1) {
           const colsLeft = dataCols - ci - 1, blocksLeft = measured.length - i;
           // Advance if staying would starve a later column, or if this one has had its share.
@@ -9571,126 +9566,84 @@ const Poster = {
     return plan;
   },
 
-  // A pseudo-mesh standing for the whole sheet: the union of every tile's bands under a shared
-  // palette, so the sheet legend advertises exactly the filaments the SET uses — not one tile's.
-  _unionMesh(tiles) {
-    let palette = null; const seen = new Set();
-    for (const t of tiles) {
-      const d = t.mesh;
-      if (!d) continue;
-      if (!palette && d.palette) palette = d.palette;
-      if (d.bands) for (const b of d.bands) seen.add(b);
-    }
-    if (!palette) palette = getBandConfig().colors;
-    const bands = seen.size ? [...seen].sort((a, b) => a - b)
-                            : palette.map((_, i) => i);
-    return { palette, bands };
-  },
-
   _blkTitle(x, y, w, t, mesh, S, titleSize, multi) {
     const sub = this._subtitle();
     const rows = [{ cls: 'p-display', size: titleSize, fill: t.ink, text: this._title() }];
     if (this._on('poster-subtitle-on') && sub)
       rows.push({ cls: 'p-display', size: titleSize * 0.4, fill: t.inkSoft, style: 'italic', text: sub });
     // A multi-tile sheet has no single centre worth printing — each caption carries its own.
-    if (this._on('poster-coords-on') && !multi && mesh)
-      rows.push({ cls: 'p-data', size: 3.2 * S, fill: t.ink, text: ThreeMFExport._coordString(mesh) });
+    // An untitled tile already uses its coordinates as the title; don't print them twice.
+    const coords = mesh ? ThreeMFExport._coordString(mesh) : '';
+    if (this._on('poster-coords-on') && !multi && mesh && coords !== rows[0].text)
+      rows.push({ cls: 'p-data', size: 3.2 * S, fill: t.ink, text: coords });
     const r = this._stack(x, y, w, rows);
     return { svg: `<g id="title">${r.svg}</g>`, h: r.h };
   },
 
-  // Alternating filled/open 5-division bar — the standard cartographic form, readable at a glance
-  // and measurable with a ruler.
+  // Checkered scale bars, one per unit system: three full segments plus a halved head segment
+  // left of zero (the classic topographic form, measurable with a ruler). Each unit picks the
+  // largest round step whose bar fits the column; the ratio sits above and the ground extent below.
   _blkScale(x, y, w, t, m, S) {
-    const imperial = this._units() === 'imperial';
-    const src = imperial ? m.barI : m.bar;
-    let barMM = src.barMM, label = src.label;
-    // If the round distance would overrun its column, step DOWN the nice ladder rather than
-    // squashing the bar — a scale bar whose length no longer matches its label is a lie.
-    if (barMM > w) {
-      const ladder = imperial ? [50, 100, 200, 500, 1000, 2000, 5280, 10560, 26400, 52800] : this.NICE;
-      const perUnit = barMM / (imperial ? src.distFt : src.distM);
-      let pick = ladder[0];
-      for (const n of ladder) if (n * perUnit <= w) pick = n;
-      barMM = pick * perUnit;
-      label = imperial ? (pick >= 5280 ? `${+(pick / 5280).toFixed(2)} mi` : `${pick} ft`)
-                       : (pick >= 1000 ? `${pick / 1000} km` : `${pick} m`);
-    }
-    const h = 2.2 * S, div = 5, dw = barMM / div;
-    let cy = y + 1.4 * S, out = '';
-    for (let i = 0; i < div; i++)
-      out += this._rect(x + i * dw, cy, dw, h, { fill: i % 2 ? 'none' : t.ink, stroke: t.ink, sw: this.L.HAIRLINE_W });
-    cy += h + 3.2 * S;
-    out += this._txt(x, cy, '0', { cls: 'p-data', size: 2.5 * S, fill: t.inkSoft, anchor: 'middle' });
-    out += this._txt(x + barMM, cy, label, { cls: 'p-data', size: 2.5 * S, fill: t.inkSoft, anchor: 'middle' });
-    cy += 1.0 * S;
-    // Ground extent. A quad always states the area it covers, and here it also makes an
-    // over-wide selection obvious — otherwise a 200km box looks identical to a 7km one, and the
-    // elevation range quietly reports some distant peak the user never meant to include.
     const u = this._units();
+    const units = u === 'metric' ? ['km'] : u === 'imperial' ? ['mi'] : ['km', 'mi'];
+    const U = { km: [1000, 'KILOMETRES', [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50]],
+                mi: [1609.344, 'MILES', [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50]] };
+    const fs = 2.5 * S, barH = 1.6 * S, labW = 17 * S;
+    let out = '', cy = y;
+    const head = this._stack(x, cy, w, [{ cls: 'p-label', size: 2.4 * S, fill: t.inkSoft, text: `SCALE  1 : ${m.ratioStr}` }]);
+    out += head.svg; cy += head.h + 1.2 * S;
+    for (const k of units) {
+      const [mPer, label, ladder] = U[k];
+      let step = ladder[0];
+      for (const n of ladder) if (4 * n * mPer * m.mmPerM <= w - labW) step = n;
+      const seg = step * mPer * m.mmPerM, x0 = x + seg;
+      cy += fs * 1.05;                                         // numbers sit above the bar
+      const lab = q => String(+(q * step).toFixed(2));
+      for (let q = 0; q <= 3; q++) out += this._txt(x0 + seg * q, cy, lab(q), { cls: 'p-data', size: fs, fill: t.inkSoft, anchor: 'middle' });
+      out += this._txt(x, cy, lab(1), { cls: 'p-data', size: fs, fill: t.inkSoft, anchor: 'middle' });
+      const by = cy + 0.9 * S;
+      for (let q = 0; q < 3; q++) out += this._rect(x0 + seg * q, by, seg, barH, { fill: q % 2 ? t.ground : t.ink, stroke: t.ink, sw: 0.12 });
+      for (let q = 0; q < 2; q++) out += this._rect(x + seg / 2 * q, by, seg / 2, barH, { fill: q % 2 ? t.ink : t.ground, stroke: t.ink, sw: 0.12 });
+      out += this._txt(x0 + seg * 3 + 2.5 * S, by + barH, label, { cls: 'p-label', size: fs * 0.82, fill: t.inkSoft });
+      cy = by + barH + 1.6 * S;
+    }
     const km = (v) => v >= 10000 ? (v / 1000).toFixed(0) : (v / 1000).toFixed(1);
-    const mi = (v) => { const f = v * 3.28084;
-      return f >= 5280 * 10 ? (f / 5280).toFixed(0) : (f / 5280).toFixed(1); };
+    const mi = (v) => { const f = v * 3.28084; return f >= 5280 * 10 ? (f / 5280).toFixed(0) : (f / 5280).toFixed(1); };
     const extent = u === 'imperial' ? `${mi(m.realWm)} × ${mi(m.realHm)} mi`
                  : u === 'metric'   ? `${km(m.realWm)} × ${km(m.realHm)} km`
                  : `${km(m.realWm)} × ${km(m.realHm)} km · ${mi(m.realWm)} × ${mi(m.realHm)} mi`;
-    const r = this._stack(x, cy, w, [
-      { cls: 'p-data',  size: 3.4 * S, fill: t.ink,     text: `1 : ${m.ratioStr}` },
-      { cls: 'p-data',  size: 2.5 * S, fill: t.inkSoft, text: `covers ${extent}` },
-    ]);
+    const r = this._stack(x, cy, w, [{ cls: 'p-data', size: 2.4 * S, fill: t.inkSoft, text: `Covers ${extent}` }]);
     return { svg: `<g id="scalebar">${out}${r.svg}</g>`, h: (cy + r.h) - y };
   },
 
-  _blkElevation(x, y, w, t, mesh, S) {
-    const lo = Math.round(mesh.minElev), hi = Math.round(mesh.maxElev);
-    const u = this._units();
-    const elev = u === 'imperial' ? `${Math.round(lo * 3.28084)}–${Math.round(hi * 3.28084)} ft`
-               : u === 'metric'   ? `${lo}–${hi} m`
-               : `${lo}–${hi} m · ${Math.round(lo * 3.28084)}–${Math.round(hi * 3.28084)} ft`;
-    const r = this._stack(x, y, w, [
-      { cls: 'p-label', size: 2.4 * S, fill: t.inkSoft, text: 'ELEVATION' },
-      { cls: 'p-data',  size: 2.9 * S, fill: t.ink,     text: elev },
-      { cls: 'p-data',  size: 2.6 * S, fill: t.inkSoft, text: `${Math.round(mesh.maxElev - mesh.minElev)} m relief` },
-    ]);
-    return { svg: `<g id="elevation">${r.svg}</g>`, h: r.h };
-  },
-
-  _blkModel(x, y, w, t, mesh, S) {
+  // Terrain and model facts as one aligned table: small-caps labels left, values right.
+  _blkFacts(x, y, w, t, mesh, S) {
+    const u = this._units(), ft = v => Math.round(v * 3.28084).toLocaleString('en-US'), mm = v => Math.round(v).toLocaleString('en-US');
+    const lo = mesh.minElev, hi = mesh.maxElev, rel = hi - lo;
     const maxZ = (mesh.maxElev - mesh.minElev) * mesh.elevScale + mesh.baseHeight;
-    const vx = parseFloat(document.getElementById('vert-exag')?.value) || 1;
-    const g = mesh.tiled;
+    const vx = parseFloat(document.getElementById('vert-exag')?.value) || 1, g = mesh.tiled;
+    const pair = (mv, fv) => u === 'imperial' ? [fv + ' ft'] : u === 'metric' ? [mv + ' m'] : [mv + ' m', fv + ' ft'];
     const rows = [
-      { cls: 'p-label', size: 2.4 * S, fill: t.inkSoft, text: g ? 'ASSEMBLED MODEL' : 'MODEL' },
-      { cls: 'p-data',  size: 2.9 * S, fill: t.ink,
-        text: `${mesh.meshW.toFixed(0)} × ${mesh.meshH.toFixed(0)} × ${maxZ.toFixed(1)} mm` },
+      ['HIGHEST', pair(mm(hi), ft(hi))],
+      ['LOWEST', pair(mm(lo), ft(lo))],
+      ['RELIEF', pair(mm(rel), ft(rel))],
+      [g ? 'ASSEMBLED' : 'MODEL', [`${mesh.meshW.toFixed(0)} × ${mesh.meshH.toFixed(0)} × ${maxZ.toFixed(0)} mm`]],
+      ...(g ? [['PIECES', [`${g.cols} × ${g.rows}, ${g.tileW.toFixed(0)} × ${g.tileH.toFixed(0)} mm`]]] : []),
+      ['VERTICAL', [`${vx}×`]],
     ];
-    // A tiled sheet mounts several printed pieces, so say how many and how big each one is.
-    if (g) rows.push({ cls: 'p-data', size: 2.6 * S, fill: t.inkSoft,
-      text: `${g.cols} × ${g.rows} pieces · ${g.tileW.toFixed(0)} × ${g.tileH.toFixed(0)} mm each` });
-    rows.push({ cls: 'p-data', size: 2.6 * S, fill: t.inkSoft, text: `${vx}× vertical` });
-    const r = this._stack(x, y, w, rows);
-    return { svg: `<g id="model">${r.svg}</g>`, h: r.h };
-  },
-
-  // Band legend. Swatches keep their REAL filament hexes in every theme — they are data, not
-  // decoration (the same rule the app applies to the topo palette on screen).
-  _blkLegend(x, y, w, t, mesh, S) {
-    // A captured slot carries the palette that was live when IT was generated, so a later slot's
-    // k-means can never retroactively recolour an earlier one's legend. Live mode reads the
-    // pickers exactly as before.
-    const palette = (mesh && mesh.palette) || getBandConfig().colors;
-    const present = (mesh && mesh.bands) || this._presentBands(mesh, palette.length);
-    const sw = 3.6 * S, gap = 1.8 * S, lh = 2.6 * S, rowH = 5.2 * S;
-    const head = this._stack(x, y, w, [{ cls: 'p-label', size: 2.4 * S, fill: t.inkSoft, text: 'PRINT BANDS' }]);
-    let cy = y + head.h, out = head.svg;
-    for (const b of present) {
-      const c = palette[b]; if (!c) continue;
-      cy += rowH;
-      out += this._rect(x, cy - sw, sw, sw, { fill: c.hex, stroke: t.swatch, sw: 0.1 });
-      out += this._txt(x + sw + gap, cy - sw * 0.22, c.name,
-        { cls: 'p-label', size: lh, fill: t.ink, fitw: w - sw - gap });
+    const head = this._stack(x, y, w, [{ cls: 'p-label', size: 2.4 * S, fill: t.inkSoft, text: 'TERRAIN & MODEL' }]);
+    let out = head.svg, cy = y + head.h + 1.2 * S;
+    const pitch = 4.3 * S, labW = 17 * S;
+    for (const [lab, vals] of rows) {
+      cy += pitch;
+      out += this._txt(x, cy, lab, { cls: 'p-label', size: 2.1 * S, fill: t.inkSoft });
+      // Both unit systems on one line: metric in ink, imperial after it in the soft ink.
+      if (vals.length === 2) {
+        out += `<text x="${this._n(x + w)}" y="${this._n(cy)}" class="p-data" font-size="${this._n(2.6 * S)}" text-anchor="end" fill="${t.ink}" data-fitw="${this._n(w - labW)}">${this._esc(vals[0])}<tspan fill="${t.inkSoft}">  ${this._esc(vals[1])}</tspan></text>`;
+      } else out += this._txt(x + w, cy, vals[0], { cls: 'p-data', size: 2.6 * S, fill: t.ink, anchor: 'end', fitw: w - labW });
+      out += this._line(x, cy + 1.3 * S, x + w, cy + 1.3 * S, t.rule, 0.06);
     }
-    return { svg: `<g id="legend">${out}</g>`, h: cy - y };
+    return { svg: `<g id="facts">${out}</g>`, h: cy + 1.3 * S - y };
   },
 
   _blkRoute(x, y, w, t, mesh, S, multi = false) {
@@ -9724,6 +9677,13 @@ const Poster = {
 
     // Title column always leads.
     s += this._blkTitle(p.xs[0], top, p.widths[0], t, mesh, S, p.titleSize).svg;
+
+    // Hairline dividers between the band's columns, centred in each gutter.
+    const contentBottom = top + Math.max(...p.cols.map(c => c.h), 0);
+    for (let ci = 1; ci < p.xs.length && p.cols.length; ci++) {
+      const gx = (p.xs[ci - 1] + p.widths[ci - 1] + p.xs[ci]) / 2;
+      s += this._line(gx, top + 0.5, gx, contentBottom, t.rule, this.L.HAIRLINE_W);
+    }
 
     // Data columns, in the order _bandPlan balanced them into.
     p.cols.forEach((col, ci) => {
