@@ -2418,12 +2418,41 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
     <p id="poster-theme-note" style="display:none;font-size:11px;color:var(--warning);margin:0 0 8px;"></p>
     <div class="input-group" style="display:flex;align-items:center;gap:8px;">
       <label for="poster-field" style="margin:0;">Field</label>
-      <select id="poster-field" onchange="Poster.refresh()" style="flex:1 1 auto;">
+      <select id="poster-field" onchange="Poster._syncVig();Poster.refresh()" style="flex:1 1 auto;">
         <option value="grid" selected>Graticule (hairline grid)</option>
         <option value="blank">Blank paper</option>
+        <option value="vignette">Surrounding terrain (vignette)</option>
       </select>
     </div>
-    <p id="poster-field-hint" class="hint" style="display:none;margin:2px 0 0;">Graticule needs a single tile — each tile carries its own scale bar.</p>
+    <div id="poster-vig-opts" style="display:none;">
+      <div class="input-group" style="display:flex;align-items:center;gap:8px;">
+        <label for="poster-vig-preset" style="margin:0;">Bloom</label>
+        <select id="poster-vig-preset" data-nosave onchange="Poster.applyBloomPreset(this.value)" style="flex:1 1 auto;">
+          <option value="">Custom</option>
+          <option value="clearing">Clearing: paper halo, map to the edge</option>
+          <option value="halo">Close halo: map nearly meets the tile</option>
+          <option value="island">Island: map fades out to paper</option>
+          <option value="lens">Lens: round clearing, quiet map</option>
+        </select>
+      </div>
+      <div class="input-group vig-range"><label for="poster-vig-clear">Clearance <span class="hint" id="poster-vig-clear-v"></span></label>
+        <input type="range" id="poster-vig-clear" min="0" max="30" step="0.5" value="14" oninput="Poster.bloomChanged()"></div>
+      <div class="input-group vig-range"><label for="poster-vig-soft">Softness <span class="hint" id="poster-vig-soft-v"></span></label>
+        <input type="range" id="poster-vig-soft" min="0.2" max="14" step="0.2" value="5" oninput="Poster.bloomChanged()"></div>
+      <div class="input-group vig-range"><label for="poster-vig-reach">Reach <span class="hint" id="poster-vig-reach-v"></span></label>
+        <input type="range" id="poster-vig-reach" min="10" max="160" step="1" value="160" oninput="Poster.bloomChanged()"></div>
+      <div class="input-group vig-range"><label for="poster-vig-tone">Map tone <span class="hint" id="poster-vig-tone-v"></span></label>
+        <input type="range" id="poster-vig-tone" min="20" max="100" step="1" value="100" oninput="Poster.bloomChanged()"></div>
+      <div class="input-group" style="display:flex;align-items:center;gap:8px;">
+        <label for="poster-vig-shape" style="margin:0;">Bloom shape</label>
+        <select id="poster-vig-shape" onchange="Poster.bloomChanged()" style="flex:1 1 auto;">
+          <option value="outline" selected>Follows the tile</option>
+          <option value="circle">Circle</option>
+        </select>
+      </div>
+      <p id="poster-vig-status" class="hint" style="margin:2px 0 0;"></p>
+    </div>
+    <p id="poster-field-hint" class="hint" style="display:none;margin:2px 0 0;">Graticule and vignette need a single tile — each tile carries its own scale bar.</p>
     <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-top:6px;">
       <label for="poster-units" style="margin:0;">Units</label>
       <select id="poster-units" onchange="Poster.refresh()" style="flex:1 1 auto;">
@@ -3283,7 +3312,7 @@ const Elevation = {
 
   // Fetch elevation data for bounds. `signal` is an optional AbortSignal — when it fires,
   // in-flight image loads reject with AbortError and the outer Promise.all short-circuits.
-  async fetchElevation(bounds, resolution, signal = null) {
+  async fetchElevation(bounds, resolution, signal = null, quiet = false) {
     const zoom = terrainZoomForBounds(bounds);
     console.log(`Fetching elevation at zoom ${zoom} for ${resolution}×${resolution} grid`);
     const sw = this.latLonToTile(bounds.getSouth(), bounds.getWest(), zoom);
@@ -3319,11 +3348,11 @@ const Elevation = {
       loaded++;
       if (!img) {
         failed++;
-        showLoading(`Fetching tiles… ${loaded}/${total} (${tx},${ty} failed)`);
+        if (!quiet) showLoading(`Fetching tiles… ${loaded}/${total} (${tx},${ty} failed)`);
         return; // keep loading the rest; we abort with a count below
       }
       ctx.drawImage(img, (tx - minTX) * tileSize, (ty - minTY) * tileSize);
-      showLoading(`Fetching tiles… ${loaded}/${total}`);
+      if (!quiet) showLoading(`Fetching tiles… ${loaded}/${total}`);
     };
 
     const promises = [];
@@ -3366,7 +3395,7 @@ const Elevation = {
 
     // Resample to the output grid — LINEAR in lat/lon (what the mesh/water/land-cover assume),
     // sampled at pixel CENTERS. Terrarium decode per source pixel (linear encoding).
-    showLoading('Processing elevation data…');
+    if (!quiet) showLoading('Processing elevation data…');
     const outW = resolution;
     const outH = resolution;
     const elevations = new Float32Array(outW * outH);
@@ -8793,6 +8822,7 @@ const Poster = {
     const parts = [
       this._defs(t),
       this._ground(sheet, t),
+      this._vignette(lay, t),
       this._graticule(lay, t, mesh, m),
       this._neatline(lay, t),
       this._cornerTicks(lay, t),
@@ -8812,6 +8842,212 @@ const Poster = {
 
     const el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
     return el;
+  },
+
+  // ─── vignette: the surrounding terrain, blooming out from the tile ─────────
+  // The land around the tile is drawn at the tile's own scale (so its contours run straight on
+  // into the mounted model): a light hillshade wash, contours with every fifth one heavier, and
+  // streams from a D8 flow model. A mask grown from the aperture outline keeps paper clear around
+  // the tile ("clearance"), feathers the edge ("softness"), and can let the map fade back to
+  // paper short of the neatline ("reach"). Terrain is fetched once per tile + field rectangle
+  // and cached; the mask is cheap, so the bloom controls redraw instantly.
+  BLOOM: {
+    clearing: { clear: 14, soft: 5, reach: 160, tone: 100, shape: 'outline' },
+    halo:     { clear: 4, soft: 1.6, reach: 160, tone: 100, shape: 'outline' },
+    island:   { clear: 5, soft: 4, reach: 34, tone: 100, shape: 'outline' },
+    lens:     { clear: 12, soft: 7, reach: 160, tone: 55, shape: 'circle' },
+  },
+  WATER: { quad: '#3F6F9C', sepia: '#4E7896', mono: '#4A4A4A', blueprint: '#9CC3E6' },
+  _sur: null,
+
+  _vigOn() { return (document.getElementById('poster-field')?.value || 'grid') === 'vignette'; },
+
+  _bloom() {
+    const n = (id, d) => { const v = parseFloat(document.getElementById(id)?.value); return isFinite(v) ? v : d; };
+    return { clear: n('poster-vig-clear', 14), soft: n('poster-vig-soft', 5), reach: n('poster-vig-reach', 160),
+             tone: n('poster-vig-tone', 100), shape: document.getElementById('poster-vig-shape')?.value || 'outline' };
+  },
+
+  applyBloomPreset(k) {
+    const p = this.BLOOM[k]; if (!p) return;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    set('poster-vig-clear', p.clear); set('poster-vig-soft', p.soft); set('poster-vig-reach', p.reach);
+    set('poster-vig-tone', p.tone); set('poster-vig-shape', p.shape);
+    this._syncVig(); this.refresh();
+  },
+
+  bloomChanged() {
+    this._syncVig(); this.refresh();
+  },
+
+  // Show the bloom controls only in vignette mode, and keep their readouts current.
+  _syncVig() {
+    const box = document.getElementById('poster-vig-opts'); if (!box) return;
+    box.style.display = this._vigOn() ? 'block' : 'none';
+    const b = this._bloom(), mm = v => `${+v.toFixed(1)} mm`;
+    const pre = document.getElementById('poster-vig-preset');
+    if (pre) pre.value = Object.keys(this.BLOOM).find(k => { const p = this.BLOOM[k];
+      return p.clear === b.clear && p.soft === b.soft && p.reach === b.reach && p.tone === b.tone && p.shape === b.shape; }) || '';
+    const put = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    put('poster-vig-clear-v', mm(b.clear)); put('poster-vig-soft-v', mm(b.soft));
+    put('poster-vig-reach-v', b.reach >= 160 ? 'to the edge' : mm(b.reach)); put('poster-vig-tone-v', `${Math.round(b.tone)}%`);
+  },
+
+  _vigStatus(txt) { const el = document.getElementById('poster-vig-status'); if (el) el.textContent = txt || ''; },
+
+  // The field rectangle in lat/lon, using the same linear lon/lat → aperture mapping as _apPath.
+  _fieldBounds(lay) {
+    const { field, ap } = lay, b = ap.mesh.bounds;
+    const kx = (b.east - b.west) / ap.w, ky = (b.north - b.south) / ap.h;
+    return { west: b.west - (ap.x - field.x) * kx, east: b.east + (field.x + field.w - ap.x - ap.w) * kx,
+             north: b.north + (ap.y - field.y) * ky, south: b.south - (field.y + field.h - ap.y - ap.h) * ky };
+  },
+
+  _vignette(lay, t) {
+    if (!this._vigOn() || lay.aps.length !== 1 || !lay.ap.mesh || lay.ap.mesh.placeholder || !lay.ap.mesh.bounds) return '';
+    const fb = this._fieldBounds(lay), f = lay.field;
+    const key = [fb.west, fb.south, fb.east, fb.north].map(v => v.toFixed(5)).join(',') + `|${f.w.toFixed(1)}x${f.h.toFixed(1)}|${this._units() === 'imperial' ? 'ft' : 'm'}`;
+    if (!this._sur || this._sur.key !== key) this._loadSurround(key, fb, lay);
+    const S = this._sur;
+    if (!S || S.state !== 'ready') return '';
+    const d = S.data, b = this._bloom(), n = this._n.bind(this);
+    const ap = lay.ap, cx = ap.x + ap.w / 2, cy = ap.y + ap.h / 2, r = Math.max(ap.w, ap.h) / 2 * 1.02;
+    const shapeD = b.shape === 'circle'
+      ? `M ${n(cx - r)} ${n(cy)} a ${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0 a ${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0 Z`
+      : this._apPath(ap.src, ap);
+    const full = b.reach >= 160, soft = Math.max(0.05, b.soft);
+    const water = this.WATER[document.getElementById('poster-theme')?.value || 'quad'] || this.WATER.quad;
+    const ox = f.x, oy = f.y;
+    const mask = `<clipPath id="vig-clip"><rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}"/></clipPath>`
+      + `<filter id="vig-f1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${n(soft / 2)}"/></filter>`
+      + `<filter id="vig-f2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${n(soft * 1.4 + b.reach * 0.12)}"/></filter>`
+      + `<mask id="vig-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${n(f.x * 2 + f.w)}" height="${n(f.y * 2 + f.h + lay.band.h)}">`
+      + (full ? `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}" fill="#fff"/>`
+              : `<g filter="url(#vig-f2)"><path d="${shapeD}" fill="#fff" stroke="#fff" stroke-width="${n(2 * (b.clear + b.reach))}" stroke-linejoin="round"/></g>`)
+      + `<g filter="url(#vig-f1)"><path d="${shapeD}" fill="#000" stroke="#000" stroke-width="${n(Math.max(0.01, 2 * b.clear))}" stroke-linejoin="round"/></g></mask>`;
+    return `<g id="vignette"><defs>${mask}</defs><g clip-path="url(#vig-clip)"><g mask="url(#vig-mask)" opacity="${n(b.tone / 100)}">`
+      + `<image href="${d.wash}" x="${n(ox)}" y="${n(oy)}" width="${n(f.w)}" height="${n(f.h)}" preserveAspectRatio="none"/>`
+      + `<g transform="translate(${n(ox)} ${n(oy)})" fill="none" stroke-linecap="round" stroke-linejoin="round">`
+      + `<path d="${d.minor}" stroke="${t.inkSoft}" stroke-width="0.09"/>`
+      + `<path d="${d.index}" stroke="${t.inkSoft}" stroke-width="0.24"/>`
+      + d.streams.map(([w, p]) => `<path d="${p}" stroke="${water}" stroke-width="${w}"/>`).join('')
+      + `</g></g></g></g>`;
+  },
+
+  async _loadSurround(key, fb, lay) {
+    if (this._sur && this._sur.key === key && this._sur.state === 'loading') return;
+    const job = this._sur = { key, state: 'loading' };
+    this._vigStatus('Loading the surrounding terrain…');
+    try {
+      const f = lay.field, res = Math.round(Math.min(640, Math.max(256, Math.max(f.w, f.h) * 2)));
+      const ll = L.latLngBounds([[fb.south, fb.west], [fb.north, fb.east]]);
+      const ed = await Elevation.fetchElevation(ll, res, null, true);
+      if (this._sur !== job) return;
+      job.data = this._surroundProducts(ed, f, lay.ap.mesh);
+      job.state = 'ready';
+      this._vigStatus('');
+    } catch (e) {
+      console.warn('Vignette terrain failed:', e);
+      if (this._sur === job) { job.state = 'error'; this._vigStatus('Couldn’t load the surrounding terrain. Switch Field away and back to retry.'); }
+      return;
+    }
+    this.refresh();
+  },
+
+  // Elevation grid (res × res over the field) → wash image, contour paths and stream paths, in field mm.
+  _surroundProducts(ed, field, mesh) {
+    const W = ed.width, H = ed.height, G = ed.data, sx = field.w / W, sy = field.h / H;
+    const m = this._metrics(mesh), cellX = sx / m.mmPerM, cellY = sy / m.mmPerM;   // metres per cell
+    let lo = Infinity, hi = -Infinity;
+    for (const v of G) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const at = (i, j) => G[Math.min(H - 1, Math.max(0, j)) * W + Math.min(W - 1, Math.max(0, i))];
+    // Hillshade (NW key light plus two fills) → a shadow-only wash that prints on any ground colour.
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
+    const Ls = [[315, 45, 0.7], [270, 55, 0.15], [0, 60, 0.15]].map(([az, alt, w]) => { const a = az * Math.PI / 180, b = alt * Math.PI / 180; return [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b), w]; });
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const dx = ((at(i + 1, j - 1) + 2 * at(i + 1, j) + at(i + 1, j + 1)) - (at(i - 1, j - 1) + 2 * at(i - 1, j) + at(i - 1, j + 1))) / (8 * cellX) * 1.6;
+      const dy = ((at(i - 1, j + 1) + 2 * at(i, j + 1) + at(i + 1, j + 1)) - (at(i - 1, j - 1) + 2 * at(i, j - 1) + at(i + 1, j - 1))) / (8 * cellY) * 1.6;
+      const nl = Math.hypot(dx, dy, 1); let sh = 0;
+      for (const [lx, ly, lz, w] of Ls) sh += w * Math.max(0, (-dx * lx + dy * ly + lz) / nl);
+      const k = (j * W + i) * 4, dark = Math.max(0, Math.min(1, 1 - sh / 0.82));
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = 20; img.data[k + 3] = Math.round(dark * 0.22 * 255);
+    }
+    ctx.putImageData(img, 0, 0);
+    const wash = cv.toDataURL('image/png');
+
+    // Contours: a round interval giving ~45 levels over the field's relief, in the sheet's units.
+    const imperial = this._units() === 'imperial', U = imperial ? 0.3048 : 1;
+    const ladder = imperial ? [20, 40, 50, 100, 200, 250, 400, 500, 1000] : [5, 10, 20, 25, 50, 100, 200, 250, 500];
+    const want = (hi - lo) / U / 45; let step = ladder[ladder.length - 1];
+    for (const c of ladder) if (c >= want) { step = c; break; }
+    const pts = (i, j) => `${(i * sx).toFixed(2)} ${(j * sy).toFixed(2)}`;
+    let minor = '', index = '';
+    for (let lv = Math.ceil(lo / U / step) * step; lv * U <= hi; lv += step) {
+      const d = this._isoline(G, W, H, lv * U, sx, sy);
+      if (lv % (step * 5) === 0) index += d; else minor += d;
+    }
+    // Streams: priority-flood fill, D8 flow, accumulation; threshold set in paper mm² so the
+    // network reads the same density at any scale. Three widths by drainage area.
+    const N = W * H, F = Float32Array.from(G), done = new Uint8Array(N), heap = [];
+    const push = k => { heap.push(k); let c = heap.length - 1; while (c) { const p = (c - 1) >> 1; if (F[heap[p]] <= F[heap[c]]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let q = c; if (l < heap.length && F[heap[l]] < F[heap[q]]) q = l; if (r < heap.length && F[heap[r]] < F[heap[q]]) q = r; if (q === c) break; [heap[q], heap[c]] = [heap[c], heap[q]]; c = q; } } return top; };
+    for (let i = 0; i < W; i++) for (const j of [0, H - 1]) { const k = j * W + i; if (!done[k]) { done[k] = 1; push(k); } }
+    for (let j = 0; j < H; j++) for (const i of [0, W - 1]) { const k = j * W + i; if (!done[k]) { done[k] = 1; push(k); } }
+    const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    while (heap.length) { const k = pop(), i = k % W, j = (k / W) | 0; for (const [a, c] of NB) { const ii = i + a, jj = j + c; if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue; const q = jj * W + ii; if (done[q]) continue; done[q] = 1; if (F[q] <= F[k]) F[q] = F[k] + 1e-3; push(q); } }
+    const down = new Int32Array(N).fill(-1);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; let best = 0, bq = -1; for (const [a, c] of NB) { const ii = i + a, jj = j + c; if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue; const q = jj * W + ii, dd = (F[k] - F[q]) / Math.hypot(a * cellX, c * cellY); if (dd > best) { best = dd; bq = q; } } down[k] = bq; }
+    const order = new Uint32Array(N).map((_, k) => k).sort((a, b) => F[b] - F[a]), acc = new Float32Array(N).fill(1);
+    for (const k of order) if (down[k] >= 0) acc[down[k]] += acc[k];
+    const minAcc = 380 / (sx * sy), ups = new Uint16Array(N);
+    for (let k = 0; k < N; k++) if (acc[k] >= minAcc && down[k] >= 0) ups[down[k]]++;
+    const tiers = [[], [], []];
+    for (let k = 0; k < N; k++) {
+      if (acc[k] < minAcc || ups[k] === 1) continue;
+      const line = []; let c = k, last = acc[k];
+      do { line.push([c % W, (c / W) | 0]); last = acc[c]; c = down[c]; } while (c >= 0 && ups[c] === 1);
+      if (c >= 0) line.push([c % W, (c / W) | 0]);
+      if (line.length < 2) continue;
+      // Smooth the D8 staircase (two Chaikin passes) before it goes on paper.
+      let p = line.map(([i, j]) => [i * sx, j * sy]);
+      for (let r = 0; r < 2 && p.length > 2; r++) { const q = [p[0]]; for (let z = 0; z < p.length - 1; z++) { const [ax, ay] = p[z], [bx, by] = p[z + 1]; q.push([ax * .75 + bx * .25, ay * .75 + by * .25], [ax * .25 + bx * .75, ay * .25 + by * .75]); } q.push(p[p.length - 1]); p = q; }
+      const a = last / minAcc, tier = a >= 20 ? 2 : a >= 4 ? 1 : 0;
+      tiers[tier].push('M' + p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L'));
+    }
+    const streams = [[0.14, tiers[0].join('')], [0.22, tiers[1].join('')], [0.36, tiers[2].join('')]].filter(([, d]) => d);
+    return { wash, minor, index, streams, step, unit: imperial ? 'ft' : 'm' };
+  },
+
+  // Marching squares at one level → joined polyline path data, in field mm.
+  _isoline(G, W, H, level, sx, sy) {
+    const segs = [];
+    const P = (i0, j0, i1, j1) => { const v0 = G[j0 * W + i0], v1 = G[j1 * W + i1], t = (level - v0) / (v1 - v0); return { k: i0 + ',' + j0 + ',' + i1 + ',' + j1, p: [(i0 + (i1 - i0) * t) * sx, (j0 + (j1 - j0) * t) * sy] }; };
+    const CASES = { 1: [['L', 'B']], 2: [['B', 'R']], 3: [['L', 'R']], 4: [['T', 'R']], 5: [['L', 'T'], ['B', 'R']], 6: [['T', 'B']], 7: [['L', 'T']], 8: [['L', 'T']], 9: [['T', 'B']], 10: [['T', 'R'], ['L', 'B']], 11: [['T', 'R']], 12: [['L', 'R']], 13: [['B', 'R']], 14: [['L', 'B']] };
+    for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+      const idx = (G[j * W + i] >= level ? 8 : 0) | (G[j * W + i + 1] >= level ? 4 : 0) | (G[(j + 1) * W + i + 1] >= level ? 2 : 0) | (G[(j + 1) * W + i] >= level ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const E = { T: () => P(i, j, i + 1, j), R: () => P(i + 1, j, i + 1, j + 1), B: () => P(i, j + 1, i + 1, j + 1), L: () => P(i, j, i, j + 1) };
+      for (const [a, b] of CASES[idx]) segs.push([E[a](), E[b]()]);
+    }
+    const ends = new Map();
+    segs.forEach((sg, q) => { for (const e of sg) { let l = ends.get(e.k); if (!l) ends.set(e.k, l = []); l.push(q); } });
+    const used = new Uint8Array(segs.length);
+    const next = k => { const l = ends.get(k); if (!l) return -1; for (const q of l) if (!used[q]) return q; return -1; };
+    const walk = (q, k) => { const line = []; while (q >= 0 && !used[q]) { used[q] = 1; const sg = segs[q], nx = sg[0].k === k ? sg[1] : sg[0]; line.push(nx.p); k = nx.k; q = next(k); } return line; };
+    let d = '';
+    for (let q = 0; q < segs.length; q++) {
+      if (used[q]) continue;
+      const sg = segs[q]; used[q] = 1;
+      const fwd = walk(next(sg[1].k), sg[1].k), back = walk(next(sg[0].k), sg[0].k);
+      const line = [...back.reverse(), sg[0].p, sg[1].p, ...fwd];
+      if (line.length < 3) continue;
+      // Drop points closer than 0.12 mm: invisible on paper, and they triple the file size.
+      let s = '', lx = null, ly = null;
+      for (const [x, y] of line) if (lx === null || Math.abs(x - lx) + Math.abs(y - ly) >= 0.12) { s += (s ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2); lx = x; ly = y; }
+      d += s;
+    }
+    return d;
   },
 
   _defs(t) {
@@ -9869,6 +10105,7 @@ const Poster = {
     const fieldHint = document.getElementById('poster-field-hint');
     if (fieldSel) fieldSel.disabled = slots.length > 1;
     if (fieldHint) fieldHint.style.display = slots.length > 1 ? 'block' : 'none';
+    this._syncVig();
   },
 
   // ─── export ─────────────────────────────────────────────────────────────
@@ -11916,6 +12153,7 @@ function initApp() {
   _syncFrameChip();         // reflect the default 'custom' selection on the chip grid
   PosterDoc.load();         // the poster document lives under its own key, not in Settings
   Poster._syncChips();      // same for the poster paper/theme grids
+  Poster._syncVig();
   Poster._syncSlots();      // render any captured tiles
   Poster._syncFit();        // fit readout starts as "generate the model to size the aperture"
   Poster._syncTitle();      // show what the title will actually print as
