@@ -1239,6 +1239,16 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 /* Above Leaflet's own controls (z 1000), which otherwise float over the run. */
 #loading-overlay { z-index: 1100; }
 
+/* Processing stage: the logo breathes until the selection's elevation arrives, then the
+   selection itself plays "map to model" (Processing, JS). Fixed size so the label never jumps. */
+#proc-anim { position: relative; width: 340px; height: 240px; display: grid; place-items: center; }
+#proc-anim .proc-logo { border-radius: 14px; animation: proc-breathe 1.8s var(--ease-mech, ease-in-out) infinite; transition: opacity .35s, transform .35s; }
+#proc-anim .proc-terrain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .45s; }
+#proc-anim.terrain .proc-logo { opacity: 0; transform: scale(.9); animation: none; }
+#proc-anim.terrain .proc-terrain { opacity: 1; }
+@keyframes proc-breathe { 0%,100% { transform: translateY(0); filter: brightness(1); } 50% { transform: translateY(-3px); filter: brightness(1.18); } }
+@media (prefers-reduced-motion: reduce) { #proc-anim .proc-logo { animation: none; } }
+
 /* ─── Poster printing ───
    Everything but the poster host is hidden, and print-color-adjust is forced — without it
    Chrome drops flood grounds and light tints, which is exactly what the poster themes are.
@@ -2181,7 +2191,10 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
     </div>
 
     <div id="loading-overlay">
-      <div class="spinner"></div>
+      <div id="proc-anim" aria-hidden="true">
+        <img class="proc-logo" src="favicon.svg?v=teal" width="64" height="64" alt="">
+        <canvas class="proc-terrain"></canvas>
+      </div>
       <div id="loading-text" aria-live="polite">Fetching elevation data…</div>
       <div id="loading-elapsed" aria-hidden="true">0:00</div>
       <button id="loading-cancel" class="btn btn-sm" onclick="UI.cancelRun()">Cancel</button>
@@ -2788,17 +2801,136 @@ function showLoading(msg) {
   overlay.classList.add('active');
   Led.set('working');
   if (!wasActive) {
+    Processing.stop();
     _loadingStart = Date.now();
     _paintElapsed();
     _loadingTimer = setInterval(_paintElapsed, 1000);
   }
 }
 function hideLoading() {
+  Processing.stop();
   document.getElementById('loading-overlay').classList.remove('active');
   const led = document.getElementById('status-led');
   if (led && led.className === 'working') Led.set('');
   if (_loadingTimer) { clearInterval(_loadingTimer); _loadingTimer = null; }
 }
+
+// ─── Processing animation ───
+// While a run is working, the overlay shows the selection itself going from map to model:
+// the elevation grid is cut into terraces, laid flat as a hypsometric contour map, then
+// extruded into a stacked relief and settled back, on a loop. Until the elevation arrives
+// the logo stands in. Each terrace is pre-rendered once into a small grid-sized canvas
+// (top, wall, contour edge); a frame is then ~3 drawImage calls per terrace under one
+// isometric transform, so it costs nothing next to the fetches it decorates.
+const Processing = {
+  N: 48,          // terraces
+  P: 5.2,         // loop, seconds
+  _L: null, _raf: 0, _t0: 0,
+
+  _wrap() { return document.getElementById('proc-anim'); },
+
+  stop() {
+    if (this._raf) cancelAnimationFrame(this._raf);
+    this._raf = 0; this._L = null;
+    const w = this._wrap(); if (w) w.classList.remove('terrain');
+  },
+
+  // Called with an elevation result ({width,height,data,bounds}) as soon as one exists.
+  setTerrain(ed) {
+    const ov = document.getElementById('loading-overlay');
+    if (!ed || !ed.data || !ov || !ov.classList.contains('active')) return;
+    try { this._L = this._build(ed); } catch (e) { console.warn('Processing animation skipped:', e); return; }
+    if (!this._L) return;
+    this._wrap().classList.add('terrain');
+    this._t0 = performance.now();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) { this._draw(null); return; }
+    if (!this._raf) { const loop = now => { if (!this._L) return; this._draw(now); this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); }
+  },
+
+  _build({ width: W, height: H, data, bounds }) {
+    const MAX = 110, st = Math.max(1, Math.ceil(Math.max(W, H) / MAX));
+    const gw = Math.max(2, Math.floor(W / st)), gh = Math.max(2, Math.floor(H / st));
+    const g = new Float32Array(gw * gh);
+    let lo = Infinity, hi = -Infinity;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      let sum = 0, c = 0;
+      for (let yy = y * st; yy < Math.min(H, (y + 1) * st); yy++) for (let xx = x * st; xx < Math.min(W, (x + 1) * st); xx++) {
+        const v = data[yy * W + xx]; if (Number.isFinite(v)) { sum += v; c++; }
+      }
+      const v = c ? sum / c : NaN; g[y * gw + x] = v;
+      if (c) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    }
+    if (!Number.isFinite(lo)) return null;
+    const relief = Math.max(1, hi - lo), n = this.N;
+    const latMid = (bounds.north + bounds.south) / 2;
+    const kmW = Math.abs(bounds.east - bounds.west) * 111.32 * Math.cos(latMid * Math.PI / 180);
+    const kmH = Math.abs(bounds.north - bounds.south) * 111.32;
+    // Hypsometric teal: dark rock at the base to pale summit, matching the app mark.
+    const stops = [[0x16, 0x3d, 0x36], [0x21, 0x78, 0x66], [0x2c, 0xb8, 0x9c], [0x52, 0xeb, 0xcd], [0x9a, 0xf6, 0xe3]];
+    const ramp = q => { const x = Math.min(1, Math.max(0, q)) * (stops.length - 1), a = Math.floor(Math.min(x, stops.length - 2)), m = x - a; return stops[a].map((v, k) => Math.round(v + (stops[a + 1][k] - v) * m)); };
+    const edgeC = [0x66, 0xcd, 0xb8];
+    const layers = [];
+    for (let i = 0; i < n; i++) {
+      const lev = lo + relief * i / n;
+      const top = ramp(Math.pow(i / (n - 1), 0.75)), wall = top.map(v => Math.round(v * 0.52));
+      const mk = () => { const c = document.createElement('canvas'); c.width = gw; c.height = gh; return c; };
+      const cT = mk(), cW = mk(), cE = mk();
+      const iT = cT.getContext('2d').createImageData(gw, gh), iW = cW.getContext('2d').createImageData(gw, gh), iE = cE.getContext('2d').createImageData(gw, gh);
+      const inside = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && g[y * gw + x] >= lev;
+      let any = false;
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        if (!inside(x, y)) continue;
+        any = true;
+        const k = (y * gw + x) * 4;
+        iT.data.set([top[0], top[1], top[2], 255], k);
+        iW.data.set([wall[0], wall[1], wall[2], 255], k);
+        if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) iE.data.set([edgeC[0], edgeC[1], edgeC[2], 255], k);
+      }
+      if (!any) break;
+      cT.getContext('2d').putImageData(iT, 0, 0); cW.getContext('2d').putImageData(iW, 0, 0); cE.getContext('2d').putImageData(iE, 0, 0);
+      layers.push({ top: cT, wall: cW, edge: cE });
+    }
+    // Stack height: the real relief ratio, exaggerated, kept readable for flats and walls.
+    const isoW = 0.866 * (kmW + kmH), isoH = 0.5 * (kmW + kmH);
+    const stackH = isoW * Math.min(0.42, Math.max(0.1, (relief / 1000) / Math.max(kmW, kmH) * 2.2));
+    return { gw, gh, kmW, kmH, isoW, isoH, stackH, layers };
+  },
+
+  _ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; },
+
+  _draw(now) {
+    const L = this._L, cv = this._wrap()?.querySelector('canvas');
+    if (!L || !cv) return;
+    const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth || 340, ch = cv.clientHeight || 240;
+    if (cv.width !== Math.round(cw * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    const pad = 22, S = Math.min((cw - 2 * pad) / L.isoW, (ch - 2 * pad - 8) / (L.isoH + L.stackH)) * dpr;
+    const cx = cw * dpr / 2 - S * 0.866 * (L.kmW - L.kmH) / 2;
+    const cy = ch * dpr / 2 - S * (L.isoH - L.stackH) / 2;
+    const a = 0.866 * L.kmW / L.gw * S, b = 0.5 * L.kmW / L.gw * S, c = -0.866 * L.kmH / L.gh * S, d = 0.5 * L.kmH / L.gh * S;
+    const n = L.layers.length, Hpx = L.stackH * S, T = Hpx / Math.max(1, this.N - 1);
+    const t = now == null ? null : ((now - this._t0) / 1000) % this.P;
+    ctx.imageSmoothingEnabled = true;
+    for (let i = 0; i < n; i++) {
+      const q = i / Math.max(1, n - 1);
+      // flat → rise (bottom terraces lead) → hold → settle back (summit leads)
+      let e = 1;
+      if (t != null) {
+        const r0 = 0.7 + q * 0.35, s0 = 3.6 + (1 - q) * 0.3;
+        e = t < r0 ? 0 : t < r0 + 1.3 ? this._ease((t - r0) / 1.3) : t < s0 ? 1 : t < s0 + 1.0 ? 1 - this._ease((t - s0) / 1.0) : 0;
+      }
+      // The first terrace is the print's base plate: always a few terraces thick.
+      const lift = -i * T * e, w = i === 0 ? Math.max(4 * dpr, T * 3) : Math.max(0.6 * dpr, T * Math.max(e, 0.35));
+      const Ly = L.layers[i];
+      for (let k = Math.ceil(w / Math.max(1, dpr)); k >= 1; k--) { ctx.setTransform(a, b, c, d, cx, cy + lift + w * k / Math.ceil(w / Math.max(1, dpr))); ctx.drawImage(Ly.wall, 0, 0); }
+      ctx.setTransform(a, b, c, d, cx, cy + lift); ctx.drawImage(Ly.top, 0, 0);
+      const ea = 1 - e;
+      if (ea > 0.02 && i % 4 === 0) { ctx.globalAlpha = ea * 0.9; ctx.drawImage(Ly.edge, 0, 0); ctx.globalAlpha = 1; }
+    }
+  },
+};
 
 function downloadBlob(blob, filename) {
   const a = document.createElement('a');
@@ -10263,6 +10395,7 @@ const UI = {
       C.set(ek, { ...fresh, data: fresh.data.slice() });
       return fresh;
     })();
+    elevP.then(ed => Processing.setTerrain(ed), () => {});
 
     const waterP = !waterOn ? Promise.resolve(null) : (async () => {
       const wk = C.key(bounds, 'water', resolution);
