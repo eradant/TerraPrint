@@ -1241,8 +1241,9 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 
 /* Processing stage: the logo breathes until the selection's elevation arrives, then the
    selection itself plays "map to model" (Processing, JS). Fixed size so the label never jumps. */
-#proc-anim { position: relative; width: 340px; height: 240px; display: grid; place-items: center; }
-#proc-anim .proc-logo { border-radius: 14px; animation: proc-breathe 1.8s var(--ease-mech, ease-in-out) infinite; transition: opacity .35s, transform .35s; }
+#loading-overlay.active { padding: 40px 48px 36px; box-sizing: border-box; }
+#proc-anim { position: relative; width: 100%; max-width: 1100px; flex: 1 1 auto; min-height: 240px; display: grid; place-items: center; }
+#proc-anim .proc-logo { width: 96px; height: 96px; border-radius: 20px; animation: proc-breathe 1.8s var(--ease-mech, ease-in-out) infinite; transition: opacity .35s, transform .35s; }
 #proc-anim .proc-terrain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .45s; }
 #proc-anim.terrain .proc-logo { opacity: 0; transform: scale(.9); animation: none; }
 #proc-anim.terrain .proc-terrain { opacity: 1; }
@@ -2849,7 +2850,7 @@ const Processing = {
   },
 
   _build({ width: W, height: H, data, bounds }) {
-    const MAX = 110, st = Math.max(1, Math.ceil(Math.max(W, H) / MAX));
+    const MAX = 200, st = Math.max(1, Math.ceil(Math.max(W, H) / MAX));
     const gw = Math.max(2, Math.floor(W / st)), gh = Math.max(2, Math.floor(H / st));
     const g = new Float32Array(gw * gh);
     let lo = Infinity, hi = -Infinity;
@@ -2875,8 +2876,8 @@ const Processing = {
       const lev = lo + relief * i / n;
       const top = ramp(Math.pow(i / (n - 1), 0.75)), wall = top.map(v => Math.round(v * 0.52));
       const mk = () => { const c = document.createElement('canvas'); c.width = gw; c.height = gh; return c; };
-      const cT = mk(), cW = mk(), cE = mk();
-      const iT = cT.getContext('2d').createImageData(gw, gh), iW = cW.getContext('2d').createImageData(gw, gh), iE = cE.getContext('2d').createImageData(gw, gh);
+      const wantEdge = i % 4 === 0, cT = mk(), cW = mk(), cE = wantEdge ? mk() : null;
+      const iT = cT.getContext('2d').createImageData(gw, gh), iW = cW.getContext('2d').createImageData(gw, gh), iE = wantEdge ? cE.getContext('2d').createImageData(gw, gh) : null;
       const inside = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && g[y * gw + x] >= lev;
       let any = false;
       for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
@@ -2885,10 +2886,10 @@ const Processing = {
         const k = (y * gw + x) * 4;
         iT.data.set([top[0], top[1], top[2], 255], k);
         iW.data.set([wall[0], wall[1], wall[2], 255], k);
-        if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) iE.data.set([edgeC[0], edgeC[1], edgeC[2], 255], k);
+        if (wantEdge && (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1))) iE.data.set([edgeC[0], edgeC[1], edgeC[2], 255], k);
       }
       if (!any) break;
-      cT.getContext('2d').putImageData(iT, 0, 0); cW.getContext('2d').putImageData(iW, 0, 0); cE.getContext('2d').putImageData(iE, 0, 0);
+      cT.getContext('2d').putImageData(iT, 0, 0); cW.getContext('2d').putImageData(iW, 0, 0); if (wantEdge) cE.getContext('2d').putImageData(iE, 0, 0);
       layers.push({ top: cT, wall: cW, edge: cE });
     }
     // Stack height: the real relief ratio, exaggerated, kept readable for flats and walls.
@@ -2903,10 +2904,10 @@ const Processing = {
     const L = this._L, cv = this._wrap()?.querySelector('canvas');
     if (!L || !cv) return;
     const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth || 340, ch = cv.clientHeight || 240;
-    if (cv.width !== Math.round(cw * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const ctx = cv.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-    const pad = 22, S = Math.min((cw - 2 * pad) / L.isoW, (ch - 2 * pad - 8) / (L.isoH + L.stackH)) * dpr;
+    const pad = Math.max(12, Math.min(cw, ch) * 0.04), S = Math.min((cw - 2 * pad) / L.isoW, (ch - 2 * pad) / (L.isoH + L.stackH)) * dpr;
     const cx = cw * dpr / 2 - S * 0.866 * (L.kmW - L.kmH) / 2;
     const cy = ch * dpr / 2 - S * (L.isoH - L.stackH) / 2;
     const a = 0.866 * L.kmW / L.gw * S, b = 0.5 * L.kmW / L.gw * S, c = -0.866 * L.kmH / L.gh * S, d = 0.5 * L.kmH / L.gh * S;
@@ -2927,7 +2928,7 @@ const Processing = {
       for (let k = Math.ceil(w / Math.max(1, dpr)); k >= 1; k--) { ctx.setTransform(a, b, c, d, cx, cy + lift + w * k / Math.ceil(w / Math.max(1, dpr))); ctx.drawImage(Ly.wall, 0, 0); }
       ctx.setTransform(a, b, c, d, cx, cy + lift); ctx.drawImage(Ly.top, 0, 0);
       const ea = 1 - e;
-      if (ea > 0.02 && i % 4 === 0) { ctx.globalAlpha = ea * 0.9; ctx.drawImage(Ly.edge, 0, 0); ctx.globalAlpha = 1; }
+      if (ea > 0.02 && Ly.edge) { ctx.globalAlpha = ea * 0.9; ctx.drawImage(Ly.edge, 0, 0); ctx.globalAlpha = 1; }
     }
   },
 };
