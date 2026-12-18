@@ -2,225 +2,183 @@
 name: TerraPrint
 description: Client-side terrain-to-3D-print pipeline — map, mesh, multi-color export
 colors:
-  bg: "#161826"
-  bg-deep: "#12141F"
-  bg-well: "#0F1017"
-  surface: "#1A1C28"
-  surface-2: "#232532"
-  surface-hover: "#2A2C3A"
-  line: "#3F424D"
-  line-soft: "#292B31"
-  ink-primary: "#E9E9ED"
-  ink-2: "#B2B6CA"
-  ink-secondary: "#9397AB"
-  ink-muted: "#75798C"
-  ink-disabled: "#595D6C"
-  ink-button: "#CFD3E5"
-  accent: "#9184D9"
-  accent-bright: "#B5ABFC"
-  accent-text: "#D2CEFD"
-  accent-tint: "#2B2741"
-  accent-tint-hover: "#2F2B48"
-  accent-line: "#5D5294"
+  bg: "#0A0C0F"
+  bg-deep: "#11151A"
+  bg-well: "#0C0F13"
+  surface: "#14181D"
+  surface-2: "#1B2027"
+  surface-hover: "#1C2128"
+  bg-hover: "#222831"
+  line: "#2D343D"
+  line-soft: "#212830"
+  ink-primary: "#E7E9EC"
+  ink-2: "#C9CED5"
+  ink-3: "#A3AAB4"
+  ink-4: "#8B939E"
+  ink-5: "#5E656F"
+  accent: "#4BB8A4"
+  accent-bright: "#66CDB8"
+  accent-text: "#A9E7D9"
+  accent-tint: "#102623"
+  accent-tint-hover: "#14312C"
+  accent-line: "#23564D"
+  on-accent-fill: "#04130F"
   topo-water: "#2D6ABF"
   topo-lowland: "#C47F17"
   topo-forest: "#3D8C40"
-  topo-rock: "#8A6E5A"
   topo-alpine: "#C8C8C8"
   model-base: "#2B2D38"
-  attribution-bg: "#1B1D29"
-  # Leaflet.Draw ships one dark-ink sprite sheet. `filter` is the only lever that reaches a
-  # background-image, so it hits the whole button — these three are the arithmetic inverses of
-  # surface-2 / line / surface-hover / ink-muted, chosen so the filter lands back on the tokens.
-  draw-btn-preinvert: "#DCDACD"
-  draw-btn-preinvert-line: "#C0BDB2"
-  draw-btn-preinvert-hover: "#D5D3C5"
-  draw-btn-preinvert-hover-line: "#8A8673"
-  attribution-link: "#7972A9"
-  warning: "#D6A24A"
+  warning: "#E0B341"
   danger: "#E5705F"
-  success: "#6FB08A"
+  success: "#8CCB6A"
 typography:
   wordmark:
     fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
     fontSize: "14px"
-    fontWeight: 500
-    letterSpacing: "-0.01em"
-  headline:
+    fontWeight: 600
+  group-title:
     fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "18px"
-    fontWeight: 500
-    letterSpacing: "-0.015em"
-  heading:
+    fontSize: "13px"
+    fontWeight: 600
+  panel-kicker:
     fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "17px"
-    fontWeight: 500
-    letterSpacing: "-0.015em"
-  title:
+    fontSize: "11px"
+    fontWeight: 600
+    letterSpacing: "0.08em"
+  sub-head:
     fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "15px"
+    fontSize: "10px"
     fontWeight: 500
-    letterSpacing: "-0.015em"
-  tab:
+    letterSpacing: "0.12em"
+  label:
     fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "11.5px"
-    fontWeight: 500
+    fontSize: "12px"
+    fontWeight: 400
   button:
     fontFamily: "'Inter', -apple-system, sans-serif"
     fontSize: "12px"
     fontWeight: 500
-  body:
-    fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "11.5px"
-    fontWeight: 400
-    lineHeight: 1.5
-  label:
-    fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "11px"
-    fontWeight: 500
-  kicker:
-    fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "10px"
-    fontWeight: 500
-    letterSpacing: "0.1em"
-  badge:
-    fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "10px"
-    fontWeight: 500
-    letterSpacing: "0.09em"
   caption:
     fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "10px"
+    fontSize: "10.5px"
     fontWeight: 400
-  micro:
-    fontFamily: "'Inter', -apple-system, sans-serif"
-    fontSize: "9px"
-    fontWeight: 500
-    letterSpacing: "0.05em"
   data:
-    fontFamily: "ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "11px"
+    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "12px"
     fontWeight: 400
   data-figure:
-    fontFamily: "ui-monospace, Menlo, Consolas, monospace"
+    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace"
     fontSize: "13px"
     fontWeight: 400
-  data-instrument:
-    fontFamily: "ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "15px"
-    fontWeight: 400
-  # The printed poster is a separate artifact from the app chrome. Its stacks are deliberately
-  # generic: a downloaded SVG has no webfonts at a print shop, and Georgia/Helvetica/mono all
-  # substitute invisibly. Never used in the UI.
-  poster-print-display:
-    fontFamily: "Georgia, 'Times New Roman', 'Liberation Serif', serif"
-    fontWeight: 400
-  poster-print-label:
-    fontFamily: "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif"
-    fontWeight: 400
-    letterSpacing: "0.09em"
-  poster-print-data:
-    fontFamily: "'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
-    fontWeight: 400
 rounded:
-  sm: "3px"
-  chip: "6px"
-  md: "8px"
-  lg: "10px"
-  xl: "14px"
-  pill: "999px"
+  control: "4px"
+  inner: "3px"
+  dialog: "6px"
 spacing:
-  xs: "4px"
-  sm: "9px"
-  md: "16px"
-  lg: "20px"
-  xl: "34px"
+  row: "8px"
+  prop: "2px"
+  section: "22px"
+  group-pad: "16px"
 components:
   button:
-    backgroundColor: "transparent"
-    borderColor: "{colors.line}"
-    textColor: "{colors.ink-button}"
-    rounded: "{rounded.md}"
+    background: "linear-gradient(180deg, #252B33, #1B2027)"
+    borderColor: "#2E353E"
+    textColor: "{colors.ink-primary}"
+    rounded: "{rounded.control}"
     padding: "7px 13px"
+    shadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 rgba(0,0,0,.55), 0 2px 5px -1px rgba(0,0,0,.5)"
   button-primary:
-    backgroundColor: "transparent"
-    borderColor: "{colors.accent}"
-    textColor: "{colors.accent-bright}"
-    rounded: "{rounded.md}"
+    background: "linear-gradient(180deg, #5ECAB5, #44AC98)"
+    borderColor: "#3C9E8B"
+    textColor: "{colors.on-accent-fill}"
+    rounded: "{rounded.control}"
     padding: "7px 13px"
-  button-primary-hover:
-    backgroundColor: "rgba(145,132,217,0.12)"
-    textColor: "{colors.accent-text}"
-  button-primary-active:
-    backgroundColor: "rgba(145,132,217,0.2)"
   input:
-    backgroundColor: "{colors.surface-2}"
+    backgroundColor: "{colors.bg-well}"
     borderColor: "{colors.line}"
     textColor: "{colors.ink-primary}"
-    rounded: "{rounded.md}"
-    padding: "7px 10px"
-  card:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.control}"
+    shadow: "inset 0 1px 2px rgba(0,0,0,.55)"
 ---
 
 # Design System: TerraPrint
 
 ## 1. Overview
 
-**Nocturne.** A dark instrument ground with one blurple accent, carried as line and glow and
-almost never as a flood. The app is a workbench for a machine that makes a physical object, so
-the chrome recedes and two things stay loud: the terrain, and what printing it will cost.
+**The workbench.** A slate-black instrument ground, one glacial-teal accent, and controls you
+can feel: things you press stand up, things that hold a value sit down. The app is a bench for
+a machine that makes a physical object, so the chrome recedes and two things stay loud: the
+terrain, and what printing it will cost.
 
-The layout is a **split bench**. The map half and the model half sit side by side, permanently,
-separated by a single hairline the container paints. Under them, a 186px tabbed tray holds the
-knobs that change the print. Everything else lives behind an **All settings** drawer. The user
-never has to open a panel to find out what their model weighs.
+The layout is a **split bench** with an **inspector**. A 52px rail picks the tool; a 352px
+inspector holds every setting in collapsible groups; the map half and the model half sit side
+by side in the workspace. A status bar runs along the bottom. The user never has to open a
+dialog to find a setting or to see what their model weighs.
 
-Five rules carry the system:
+Six rules carry the system:
 
-1. **Line, not flood.** The accent is a 1px border, a 4px slider fill, a 2px tab underline, a
-   thumb glow. The only accent *fills* in the whole app are the active segmented option, the
-   selected radio row, the open All-settings button, and a toggle track when it is on.
-2. **The ledger is always on.** Weight, time and AMS changes render in the model half, not in a
-   collapsed card. Every figure comes from one `printEstimate` object, so the ledger and the
-   export dialog can never disagree.
-3. **Every knob states its cost.** A slider is never bare: under it sits what it costs in the
-   units the user cares about — millimetres of bed margin, triangles, megabytes, layers.
-4. **Elevation is an edge plus darkness.** One inset hairline ring and one soft shadow. Never a
-   stack of shadows, never a glow used as depth.
-5. **The data is not the theme.** Filament hexes and poster ink are real-world values. They
+1. **One accent, for action and selection.** Teal marks what you can do next (Generate), what
+   is chosen (selection outline, slider fill, toggle on, active rail tool) and focus. It is
+   never decoration.
+2. **One light, from above.** Buttons are raised, fields are recessed. Depth explains what a
+   control *is*; it is never ornament.
+3. **Every knob states its cost.** A slider is never bare: one line under it says what it costs
+   in millimetres of bed margin, triangles, megabytes or layers.
+4. **One rhythm.** Rows 8px apart, sections 22px apart behind a rule. Spacing comes from the
+   stylesheet, never from inline margins.
+5. **Prose folds away.** Explanations are one quiet line until asked for. Settings are scanned,
+   not read.
+6. **The data is not the theme.** Filament hexes and poster ink are real-world values. They
    never take a token and never re-theme.
 
 ## 2. Colors
 
 ### Ground and surface
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `--bg` | `#161826` | App ground; the shell behind everything |
-| `--bg-deep` | `#12141f` | Top bar, poster toolbar, tray-less chrome |
-| `--bg-well` | `#0f1017` | Wells that hold content: 3D viewport, paint canvas, poster desk |
-| `--surface` | `#1a1c28` | Panels, trays, drawers, dialogs |
-| `--surface-2` | `#232532` | Inputs, chips, secondary rows, icon buttons |
-| `--line` | `#3f424d` | Interactive borders (buttons, inputs, tiles) |
-| `--line-soft` | `#292b31` | Structural dividers, panel edges, disabled borders |
-
-### Action
+A cool slate, not a neutral black: it sits closer to the teal and away from the warm filament
+colors the user is judging.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--accent` | `#9184d9` | Primary-action borders, slider fills, active tab, brand mark, selection rect |
-| `--accent-bright` | `#b5abfc` | Accent text and labels, slider thumbs, active icons |
-| `--accent-text` | `#d2cefd` | Text on an accent-tinted fill |
-| `--accent-tint` | `#2b2741` | Tinted fills for selected rows / active chips |
-| `--accent-tint-hover` | `#2f2b48` | The same fill one step up, on hover |
-| `--accent-line` | `#5d5294` | Quieter accent border (secondary accent buttons, status pills) |
+| `--bg` | `#0a0c0f` | App ground; the shell behind everything |
+| `--bg-deep` | `#11151a` | Top bar, rail, inspector footer |
+| `--bg-well` | `#0c0f13` | Wells: fields, segmented tracks, 3D viewport, paint canvas |
+| `--surface` | `#14181d` | Inspector, dialogs, floating panels |
+| `--surface-2` | `#1b2027` | Secondary rows, chips |
+| `--bg-hover` | `#222831` | Hover fill for flat items |
+| `--line` | `#2d343d` | Interactive borders |
+| `--line-soft` | `#212830` | Structural dividers, panel edges, disabled borders |
+
+### Accent: glacial teal
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--accent` | `#4bb8a4` | Primary fill, slider fill, toggle on, active-rail bar |
+| `--accent-bright` | `#66cdb8` | Accent text, map selection stroke, active icons |
+| `--accent-text` | `#a9e7d9` | Text on an accent-tinted fill |
+| `--accent-tint` | `#102623` | Tinted fill for selected rows and group-reset chips |
+| `--accent-line` | `#23564d` | Quieter accent border |
+| `--accent-rgb` | `75,184,164` | For `rgba()` tints, focus rings and the stale-mesh pulse |
+| `--on-accent-fill` | `#04130f` | Label on a teal fill |
+
+Why teal: it reads as glacier and survey ink rather than warning; it keeps its distance from
+the warm lowland and forest filaments; and it is far enough from the water blue (`#2d6abf`)
+that action and water never look alike. There is one action color. A second accent would make
+the user ask what the difference means.
+
+On the map, teal over snow and pale rock is the hard case, so every accent vector (selection,
+quad grid, boundary cutout) carries a dark casing: `drop-shadow(0 0 .6px rgba(0,0,0,.95))
+drop-shadow(0 0 2px rgba(0,0,0,.55))`, with a 2px selection stroke.
+
+### Status
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--success` | `#8ccb6a` | Done, watertight, valid: a leaf green, distinct in hue from the teal |
+| `--warning` | `#e0b341` | Over the bed, heavy file, stale |
 | `--danger` | `#e5705f` | Destructive labels; border `rgba(229,112,95,.45)` |
 
-There is one action color. A second accent would make the user ask what the difference means.
-
-### Data — do not theme
+### Data: do not theme
 
 Real filament hexes and real poster ink. They must survive any reskin unchanged.
 
@@ -229,124 +187,112 @@ Real filament hexes and real poster ink. They must survive any reskin unchanged.
 | Water | `#2d6abf` |
 | Lowland | `#c47f17` |
 | Forest | `#3d8c40` |
-| Rock / mid (5-band only) | `#8a6e5a` |
 | Alpine | `#c8c8c8` |
 | Model base (3D view only) | `#2b2d38` |
 
-The poster sheet renders in literal ink — paper `#f7f3ea`, aperture frame `#cfc7b6`, aperture
-well `#151821`, title `#20211f`, data `#6b6459`, credit `#8c8577`. It is a print artifact, not
-UI: it never inherits the app theme, and Inter never enters it.
+Protected-area overlays use their own categorical inks (`--bnd-park`, `--bnd-forest`,
+`--bnd-wild`). The poster sheet renders in literal ink: it is a print artifact, never the app
+theme.
 
 ### Ink
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--text` | `#e9e9ed` | Primary text, values |
-| `--text-2` | `#b2b6ca` | Control labels |
-| `--text-3` | `#9397ab` | Body copy, secondary labels |
-| `--text-4` | `#75798c` | Captions, units, mono annotations, kickers |
-| `--text-5` | `#595d6c` | Disabled text, empty-state strokes |
-| `--text-btn` | `#cfd3e5` | Secondary button label |
-
-### One theme
-
-Nocturne is a single dark look. The light/dark toggle is gone: a second palette would need a
-second set of contrast decisions for the same screen, and the terrain and filament colors — the
-things that actually matter here — are tuned against this ground.
+| `--text` | `#e7e9ec` | Primary text, values |
+| `--text-2` | `#c9ced5` | Control labels |
+| `--text-3` | `#a3aab4` | Body copy, sub-heads, unfolded prose |
+| `--text-4` | `#8b939e` | Captions, units, folded prose, group summaries |
+| `--text-5` | `#5e656f` | Disabled text, empty-state strokes |
 
 ## 3. Typography
 
-**Inter, weights 400 and 500 only.** Headings are 500 and never bolder; hierarchy is size and
-space, not weight. Monospace is `ui-monospace, Menlo, monospace` and always carries
+**Inter for words, JetBrains Mono for numbers.** Mono always carries
 `font-variant-numeric: tabular-nums`, because these are numbers a user compares across rebuilds.
 
 | Role | Spec |
 | --- | --- |
-| Wordmark | 500 / 14px / `-.01em` |
-| Dialog title | 500 / 17–18px / `-.015em` |
-| Panel title | 500 / 15–17px / `-.015em` |
-| Section kicker | 500 / 10px / `.1em` / uppercase / `--text-4` |
-| Viewport badge | 500 / 10px / `.09em` / uppercase / `--text-3` |
-| Tab | 500 / 11.5px |
-| Control label | 500 / 11px / `--text-2` |
-| Body copy | 400 / 11.5–12px / 1.5–1.55 / `--text-3` |
-| Caption | 400 / 10–10.5px / `--text-4` |
-| Micro (tile label, map attribution) | 500 / 9–9.5px / `.05em` |
+| Wordmark | Inter 600 / 14px |
+| Inspector kicker | 600 / 11px / `.08em` / uppercase / `--text-2` |
+| Group title | 600 / 13px / `--text` |
+| Sub-head | 500 / 10px / `.12em` / uppercase / `--text-3` |
+| Control label | 400 / 12px / `--text-2` |
+| Caption (cost line) | 400 / 10.5px / `--text-4`, one line |
+| Folded prose | 400 / 11px / `--text-4`, one line |
 | Button | 500 / 12px (small: 11.5px) |
-| Numeric value | mono 400 / 11px, tabular |
-| Ledger figure | mono 400 / 13px, tabular |
-| Instrument value (tray) | mono 400 / 15px, tabular |
+| Value well | mono 12px, tabular; unit in `--text-4` |
+| Ledger figure | mono 13px, tabular |
 
-## 4. Elevation
+## 4. Depth
 
-On a dark ground, elevation is an edge plus ambient darkness — never stacked shadows.
+One light source, from above. Two kinds of surface:
 
-| Level | Value |
+- **Raised: you press it.** Buttons, icon buttons, viewport buttons, the active rail tool, the
+  chosen option in a segmented control.
+- **Recessed: it holds a value.** Text and number fields, selects, value wells, the search box,
+  segmented tracks, toggle tracks, slider grooves.
+
+| Token | Value |
 | --- | --- |
-| Frame edge | `0 0 0 1px #3f424d` |
-| Dialog | `0 0 0 1px #595d6c, 0 24px 60px rgba(0,0,0,.6)` |
-| Drawer | `-1px 0 0 #3f424d, -24px 0 60px rgba(0,0,0,.5)` |
-| Floating card | `0 0 0 1px #595d6c, 0 16px 40px rgba(0,0,0,.65)` |
-| Accent glow (slider thumb) | `0 0 8px rgba(145,132,217,.6)` |
-| Swatch ring (`--swatch-ring`) | `inset 0 0 0 1px rgba(0,0,0,.35)` |
+| `--raise` | `inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 rgba(0,0,0,.55), 0 2px 5px -1px rgba(0,0,0,.5)` |
+| `--raise-hover` | `inset 0 1px 0 rgba(255,255,255,.09), 0 1px 0 rgba(0,0,0,.55), 0 4px 10px -2px rgba(0,0,0,.6)` |
+| `--press` | `inset 0 1px 3px rgba(0,0,0,.6)` and `translateY(1px)` |
+| `--well` | `inset 0 1px 2px rgba(0,0,0,.55)` |
+| `--raise-grad` | `linear-gradient(180deg, #252b33, #1b2027)` |
+| `--accent-grad` | `linear-gradient(180deg, #5ecab5, #44ac98)` |
+| Slider cap | `linear-gradient(180deg, #f2f4f6, #bfc6ce)`, ring `0 0 0 1px rgba(0,0,0,.45)`, drop `0 2px 4px rgba(0,0,0,.55)` |
+| Header | `0 1px 0 rgba(0,0,0,.4), 0 6px 16px -8px rgba(0,0,0,.7)` |
+| Inspector | `1px 0 0 rgba(0,0,0,.35), 10px 0 24px -14px rgba(0,0,0,.8)` |
+| Dialog | `0 0 0 1px #3a4048, 0 24px 60px rgba(0,0,0,.6)` |
 
-The accent glow is the **only** glow in the system, and it is attached to the one control whose
-position is the value: the slider thumb (plus Regenerate, when the mesh has gone stale). A glow
-used anywhere else is decoration. `--swatch-ring` rings a filament hex against whatever surface
-it lands on — it is part of the data device, not the chrome, which is why it is a flat black
-alpha rather than a token color.
+Shadows are always dark. A coloured glow is never depth. The only accent-coloured ring is the
+focus ring (`0 0 0 3px rgba(var(--accent-rgb),.16)` on a field) and the stale-mesh pulse on
+Generate. Disabled controls drop their depth entirely and go flat: if it can't be pressed, it
+doesn't stand up.
 
-### The fading rule
-
-Every divider spanning a full frame fades out at both ends:
-
-```css
-height: 1px;
-background: linear-gradient(90deg, transparent, var(--line) 48px,
-                            var(--line) calc(100% - 48px), transparent);
-```
-
-Inset 48px across the app frame, 16–24px inside a panel (matching its own padding) using
-`--line-soft`. Short *marks* — the 2px active-tab underline, a selected-row bar — stay solid.
-The fade is for rules, not marks.
+An open inspector group reads as one shallow tray: a top-down darkening
+(`rgba(0,0,0,.16)` → transparent over 60px), so neighbouring groups stop running together.
 
 ## 5. Components
 
-**Radii are 8 / 10 / 14px.** `999px` is now reserved for toggle tracks and slider tracks only —
-it is no longer the button shape. Cards are 14px, not 24px.
+**Radii are 4px** for controls, **3px** for anything nested inside a control (segment keys,
+value wells), **6px** for dialogs. No pills, no large cards.
 
-- **Slider.** Header row: label (500 11px `--text-2`) left, value (mono 11px tabular) right.
-  Track `4px`, radius 999, `--line`; fill `--accent` to the value; thumb `12px` circle in
-  `--accent-bright` with the accent glow, scaling to ~14px on hover. Caption below at 10px
-  `--text-4`, stating what the value costs.
-- **Toggle.** Track `32×18`, radius 999 — on `--accent`, off `--line`. Knob `14px` at a 2px
-  inset: on, right, `--bg`; off, left, `--text-2`.
-- **Segmented control.** 1px `--line`, radius 8, `overflow:hidden`. Active option is `--bg` text
-  on an `--accent` fill; inactive `--text-3`.
-- **Buttons.** Primary — transparent, 1px `--accent`, `--accent-bright`. Secondary — transparent,
-  1px `--line`, `--text-btn`. Destructive — 1px `rgba(229,112,95,.45)`, `--danger`. Disabled —
-  1px `--line-soft`, `--text-5`, `cursor:default`, no hover.
-- **Viewport badge.** 10px `.09em` uppercase `--text-3` on `--bg`, 1px `--line`, radius 6, pinned
-  12px/11px inside a half.
-- **Filament ledger.** Kicker, a 10px stacked bar (radius 3, segments sized by mass share in the
-  filament colors), per-band masses in mono 10.5px, and — right-aligned — time and AMS changes in
-  mono 13px over a `watertight · no floating parts` note.
-- **Tray.** 186px: a 38px tab strip, the fading rule, then the controls. The Model tab uses the
-  value-first instrument layout — value (mono 15px, right-aligned, 80px) · unit · label · track ·
-  consequence — with the toggles and Regenerate in a 230px right region.
+- **Button.** Raised gradient, 1px `#2e353e`, `--text`. Hover lifts (`--raise-hover`); press
+  sinks (`--press`). **Primary** is the teal gradient with `--on-accent-fill` text, 600 weight.
+  **Ghost** is flat and gains `--bg-hover` on hover. **Destructive** is 1px
+  `rgba(229,112,95,.45)` with `--danger` text.
+- **Segmented control.** A recessed `--bg-well` track with a 2px inset; the chosen option is a
+  raised key (`--raise-grad` hover stop, `--raise`), the rest `--text-4`.
+- **Field.** `--bg-well`, 1px `--line`, `--well` shadow. Focus: border `--accent` plus the
+  focus ring.
+- **Slider.** 3px grooved track, filled `--accent` to the value; a 10×14 raised cap that scales
+  on hover and drag. Value well (mono) to the right, cost caption below.
+- **Toggle.** 30×16 recessed track, radius 3: off `--line`, on `--accent`. 12px square knob.
+- **Property row.** Grid `104px | control | 70px value well`, min-height 32px. The cost caption
+  spans the whole row underneath, on one line, ellipsised, with the full text as a tooltip.
+- **Inspector group.** 42px header: chevron, title, mono summary right-aligned, optional reset
+  chip. Body padding `2px 16px 20px`.
+- **Sub-section.** Sub-head with a `--line-soft` rule 22px above it (6px and no rule when it is
+  first in a group); 10px to its first row.
+- **Revealed options.** Options that appear when a toggle turns on are indented 10px behind a
+  1px `--line-soft` guide, so ownership is visible.
+- **Folded prose.** Help paragraphs clamp to one line in `--text-4` with `cursor: help`. Click
+  unfolds to `--text-3`; hover shows the full text. Status lines (paragraphs with an `id`) are
+  never folded and disappear when empty.
+- **Filament ledger.** Kicker, a stacked bar sized by mass share in the filament colors,
+  per-band masses in mono, then time and AMS changes over a `watertight · no floating parts`
+  note.
 
 ### Interaction states
 
 Every interactive element gets a themed hover and press. No browser defaults anywhere.
 
-- Secondary button: border → `--text-4`, background → `rgba(255,255,255,.03)`.
-- Primary button: background → `rgba(145,132,217,.12)`, label → `--accent-text`.
-- Pressed: `rgba(145,132,217,.2)`. No transform.
-- Rows and chips: background → `--surface-2`, or `#2f2b48` when already accent-tinted.
-- Focus: `:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }` — never the
-  default blue ring.
-- Transitions: 120ms color/opacity, 140–180ms movement, `cubic-bezier(.2,.8,.2,1)` for the
-  drawer. Nothing above 200ms. `prefers-reduced-motion` makes state changes instant.
+- Raised controls: hover lifts, press sinks 1px with an inner shadow.
+- Flat rows and ghost buttons: background → `--bg-hover`.
+- Focus: `:focus-visible` uses the accent, never the default blue ring.
+- Transitions: 120ms color, 160ms shadow, 80ms press, `cubic-bezier(.2,.8,.2,1)`. Group rows
+  rise in a 28ms stagger when a group opens, never at rest. `prefers-reduced-motion` makes state
+  changes instant.
 
 ## 6. Do's and Don'ts
 
@@ -354,22 +300,21 @@ Every interactive element gets a themed hover and press. No browser defaults any
 
 - Keep the map and the model on screen together. That pairing is the product.
 - Put the print consequence where the model is, not behind a disclosure.
-- Give every slider a consequence caption. A number with no unit of cost teaches nothing.
-- Use mono + tabular numerals for anything a user will compare between runs.
-- Let the drawer batch its edits and say how many are pending. Tray knobs apply on release;
-  drawer edits apply on Apply.
+- Give every slider a cost caption. A number with no unit of cost teaches nothing.
+- Use mono and tabular numerals for anything a user compares between runs.
+- Space settings with the rhythm rules. If a row needs a special margin, the structure is wrong.
 - Re-theme third-party chrome (Leaflet controls, attribution, popups). Default widgets on this
   ground read as a bug.
-- Mark the mesh stale when a geometry knob moves: dim the model, glow Regenerate, grey the
-  ledger figures. Never auto-regenerate — the explicit Generate step is correct.
+- Mark the mesh stale when a geometry knob moves: dim the model, pulse Generate, grey the ledger
+  figures. Never auto-regenerate.
 
 ### Don't
 
-- Don't flood the accent. If a surface is blurple, it had better be one of the four fills named
-  above.
-- Don't add a second action color, and don't use color alone to carry state.
+- Don't use the accent for decoration, and don't add a second action color.
+- Don't use a coloured glow as depth, or give depth to something that can't be pressed or
+  filled.
+- Don't let explanatory prose run to several lines in the inspector. Fold it.
+- Don't add inline `margin` styles to inspector markup.
 - Don't theme the filament hexes or the poster ink. They are data and print.
-- Don't use 999px on a button, or 24px on a card. Those were the old system.
-- Don't push Inter into the poster sheet. It prints in serif and Helvetica for a reason.
-- Don't stack shadows to fake depth on a dark ground.
+- Don't use pills or radii above 6px.
 - Don't reach for a spinner where a progress line on the thing being rebuilt would do.

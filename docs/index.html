@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TerraPrint — Terrain Model Generator</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=teal">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,19 +18,19 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  /* ── NOCTURNE: dark instrument ground, one blurple accent carried as line and glow.
+  /* ── NOCTURNE: dark instrument ground, one glacial-teal accent carried as line and glow.
      The README-named tokens below are canonical; the legacy Quad-Bench/Organic names are
      kept as aliases underneath so every existing var() usage across the file re-themes at
      once instead of needing a rewrite. ── */
 
   /* Ground and surface */
-  --bg:         #0B0C0E;                 /* app ground — the shell behind everything */
-  --bg-deep:    #121418;                 /* top bar, tray-less chrome */
-  --bg-well:    #0F1114;                 /* wells: 3D viewport, paint canvas, poster desk */
-  --surface:    #15171A;                 /* panels, trays, drawers, dialogs */
-  --surface-2:  #1A1D21;                 /* inputs, chips, secondary rows, icon buttons */
-  --line:       #2E333A;                 /* interactive borders */
-  --line-soft:  #23272D;                 /* structural dividers, panel edges, disabled borders */
+  --bg:         #0A0C0F;                 /* app ground — the shell behind everything */
+  --bg-deep:    #11151A;                 /* top bar, tray-less chrome */
+  --bg-well:    #0C0F13;                 /* wells: 3D viewport, paint canvas, poster desk */
+  --surface:    #14181D;                 /* panels, trays, drawers, dialogs */
+  --surface-2:  #1B2027;                 /* inputs, chips, secondary rows, icon buttons */
+  --line:       #2D343D;                 /* interactive borders */
+  --line-soft:  #212830;                 /* structural dividers, panel edges, disabled borders */
 
   /* Ink */
   --text:    #E7E9EC;                    /* primary text, values */
@@ -43,18 +43,19 @@
   /* Accent — carried as LINE and GLOW, never as a flood. The only accent fills in the
      whole design are the active segmented option, the selected radio row, the active
      All-settings button, and toggle tracks. */
-  --accent:        #FF7A2F;              /* primary-action borders, slider fills, active tab, brand */
-  --accent-bright: #FF8A3D;              /* accent text, slider thumbs, active icons */
-  --accent-text:   #FFB98A;              /* text on an accent-tinted fill */
-  --accent-tint:   #2A1A10;              /* tinted fill for selected rows / active chips */
-  --accent-tint-hover: #33200F;          /* the same fill, one step up, on hover */
-  --accent-line:   #6A3A1C;              /* quieter accent border */
-  --accent-glow:   0 0 0 3px rgba(255,122,47,0.18);
+  --accent:        #4BB8A4;              /* primary-action borders, slider fills, active tab, brand */
+  --accent-bright: #66CDB8;              /* accent text, slider thumbs, active icons */
+  --accent-text:   #A9E7D9;              /* text on an accent-tinted fill */
+  --accent-tint:   #102623;              /* tinted fill for selected rows / active chips */
+  --accent-tint-hover: #14312C;          /* the same fill, one step up, on hover */
+  --accent-line:   #23564D;              /* quieter accent border */
+  --accent-rgb:    75,184,164;
+  --accent-glow:   0 0 0 3px rgba(var(--accent-rgb),0.2);
 
   --danger:  #e5705f;
   --danger-line: rgba(229,112,95,0.45);
   --warning: #E0B341;
-  --success: #3FB27F;
+  --success: #8CCB6A;
 
   /* Print-DATA colors are NOT theme colors — real filament hexes. They survive the reskin. */
   --topo-water:    #2d6abf;
@@ -85,8 +86,8 @@
   --ease-mech: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --surface-hover: #1E2126;
-  --on-accent-fill: #160A02;
+  --surface-hover: #1C2128;
+  --on-accent-fill: #04130F;
   --font-heading: "Inter", -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body:    "Inter", -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -95,7 +96,7 @@
   --face:        var(--surface);
   --face-deep:   var(--bg-deep);
   --bg-surface:  var(--surface-2);
-  --bg-hover:    #1E2126;
+  --bg-hover:    #222831;
   --sepia:       var(--text-4);
   --sepia-lit:   var(--text-3);
   --hairline:    var(--line-soft);
@@ -107,14 +108,14 @@
   --text-muted:     var(--text-4);
   --placeholder:    var(--text-4);
   --accent-fill:        transparent;     /* primary buttons are a border, not a flood */
-  --accent-fill-hover:  rgba(255,122,47,0.12);
-  --accent-fill-active: rgba(255,122,47,0.20);
+  --accent-fill-hover:  rgba(var(--accent-rgb),0.12);
+  --accent-fill-active: rgba(var(--accent-rgb),0.20);
   --accent-hover: var(--accent-bright);
   --accent-ink:   var(--accent-bright);
   --on-accent:    var(--accent-bright);
   --accent-2:     var(--accent);
   --hydro:        var(--topo-water);
-  --accent-100: var(--accent-tint);  --accent-200: #332e4e; --accent-300: var(--accent-line);
+  --accent-100: var(--accent-tint);  --accent-200: var(--accent-tint-hover); --accent-300: var(--accent-line);
   --accent-500: var(--accent);       --accent-600: var(--accent-bright);
   --accent-700: var(--accent-bright);--accent-800: var(--accent-text);
   --sage-100: var(--surface-2); --sage-200: var(--line); --sage-500: var(--accent);
@@ -133,7 +134,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-::selection { background: rgba(255,122,47,0.28); color: var(--text); }
+::selection { background: rgba(var(--accent-rgb),0.28); color: var(--text); }
 
 /* ── The fading rule: a Nocturne signature on every divider that spans a full frame.
    48px inset across the app frame, 16–24px inside panels (matching their own padding). ── */
@@ -261,7 +262,7 @@ header .header-actions { display: flex; align-items: center; gap: 8px; margin-le
 .btn-icon { width: 32px; padding: 6px 0; }
 #btn-generate { min-width: 136px; }
 body.mesh-stale #btn-generate { animation: gen-nudge 2.4s var(--ease-out) infinite; }
-@keyframes gen-nudge { 0%, 70%, 100% { box-shadow: 0 0 0 0 rgba(255,122,47,0); } 35% { box-shadow: 0 0 0 4px rgba(255,122,47,0.22); } }
+@keyframes gen-nudge { 0%, 70%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb),0); } 35% { box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.22); } }
 
 .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 52px 352px minmax(0, 1fr); }
 
@@ -614,7 +615,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.17);
-  box-shadow: 0 0 12px rgba(255,122,47,0.75);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb),0.75);
 }
 input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line); }
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--accent); }
@@ -685,14 +686,14 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 .btn:hover { background: rgba(255,255,255,0.03); border-color: var(--text-4); }
-.btn:active { background: rgba(255,122,47,0.2); }
+.btn:active { background: rgba(var(--accent-rgb),0.2); }
 .btn:disabled, .btn.is-disabled {
   border-color: var(--line-soft); color: var(--text-5);
   cursor: default; background: transparent;
 }
 .btn-primary { border-color: var(--accent); color: var(--accent-bright); background: transparent; }
-.btn-primary:hover { background: rgba(255,122,47,0.12); border-color: var(--accent); color: var(--accent-text); }
-.btn-primary:active { background: rgba(255,122,47,0.2); }
+.btn-primary:hover { background: rgba(var(--accent-rgb),0.12); border-color: var(--accent); color: var(--accent-text); }
+.btn-primary:active { background: rgba(var(--accent-rgb),0.2); }
 .btn-primary:disabled, .btn-primary.is-disabled { border-color: var(--line-soft); color: var(--text-5); background: transparent; }
 .btn-sm { padding: 6px 11px; font-size: 11.5px; }
 .btn-block { width: 100%; }
@@ -701,9 +702,9 @@ input[type="range"]::-moz-range-thumb {
 .btn-danger { border-color: var(--danger-line); color: var(--danger); }
 .btn-danger:hover { background: rgba(229,112,95,0.1); border-color: var(--danger); }
 .btn-success { border-color: var(--accent-line); color: var(--accent-bright); }
-.btn-success:hover { background: rgba(255,122,47,0.12); }
+.btn-success:hover { background: rgba(var(--accent-rgb),0.12); }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--accent-bright); padding-inline: 10px; }
-.btn-ghost:hover { background: rgba(255,122,47,0.12); border-color: transparent; }
+.btn-ghost:hover { background: rgba(var(--accent-rgb),0.12); border-color: transparent; }
 
 /* ─── Map half ─── */
 #map-container { position: relative; }
@@ -730,7 +731,7 @@ body:not(.no-selection) #draw-hint, body:not(.no-selection) #place-chips { displ
 #draw-hint .dh-box {
   width: 148px; height: 148px; margin: 0 auto; position: relative;
   border: 1px dashed var(--accent); border-radius: 3px;
-  background: rgba(255,122,47,0.06);
+  background: rgba(var(--accent-rgb),0.06);
 }
 #draw-hint .dh-box i { position: absolute; width: 6px; height: 6px; background: var(--accent-bright); }
 #draw-hint .dh-box i:nth-child(1) { left: -3px; top: -3px; }
@@ -1254,13 +1255,13 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 }
 
 /* ═══ WORKBENCH THEME OVERRIDES — controls restyled for the graphite/orange system ═══ */
-::selection { background: rgba(255,122,47,0.28); color: var(--text); }
+::selection { background: rgba(var(--accent-rgb),0.28); color: var(--text); }
 .btn { border-radius: var(--radius); color: var(--text); background: var(--surface-2); border-color: var(--line); }
 .btn:hover { background: var(--bg-hover); border-color: var(--text-5); }
 .btn:active { background: var(--surface-2); transform: translateY(1px); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent-fill); font-weight: 600; }
-.btn-primary:hover { background: #FF8D4F; border-color: #FF8D4F; color: var(--on-accent-fill); }
-.btn-primary:active { background: #E96A22; }
+.btn-primary:hover { background: var(--accent-bright); border-color: var(--accent-bright); color: var(--on-accent-fill); }
+.btn-primary:active { background: #3FA592; }
 .btn-primary:disabled, .btn-primary.is-disabled { background: var(--surface-2); border-color: var(--line-soft); color: var(--text-5); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--text-3); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text); border-color: transparent; }
@@ -1294,13 +1295,93 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 14px; border-radius
   background: linear-gradient(#fff, #fff) right 2px center / 12px 12px no-repeat, var(--accent);
 }
 .icon-btn { border-radius: var(--radius); }
-#status-led.working { box-shadow: 0 0 0 3px rgba(255,122,47,0.2); }
+#status-led.working { box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.2); }
 .place-chip { border-radius: var(--radius); background: var(--surface); }
 #place-chips { align-items: center; padding: 6px 8px; background: rgba(21,23,26,0.92); border: 1px solid var(--line); border-radius: var(--radius); }
 #place-chips .kicker { margin: 0 4px 0 2px; }
-#draw-hint .dh-box { background: rgba(255,122,47,0.05); }
+#draw-hint .dh-box { background: rgba(var(--accent-rgb),0.05); }
 #selection-readout { border-radius: var(--radius); }
 .vp-btn { border-radius: 3px; }
+/* ═══ DEPTH — raised controls, recessed wells ═══════════════════════════════════════
+   One light source from above. Things you press sit up (lit top edge, short dark drop);
+   things that hold a value sit down (inner shadow). Never a coloured glow. */
+:root {
+  --raise:       inset 0 1px 0 rgba(255,255,255,0.07), 0 1px 0 rgba(0,0,0,0.55), 0 2px 5px -1px rgba(0,0,0,0.5);
+  --raise-hover: inset 0 1px 0 rgba(255,255,255,0.09), 0 1px 0 rgba(0,0,0,0.55), 0 4px 10px -2px rgba(0,0,0,0.6);
+  --press:       inset 0 1px 3px rgba(0,0,0,0.6);
+  --well:        inset 0 1px 2px rgba(0,0,0,0.55);
+  --raise-grad:       linear-gradient(180deg, #252B33, #1B2027);
+  --raise-grad-hover: linear-gradient(180deg, #2B323B, #20262E);
+  --accent-grad:       linear-gradient(180deg, #5ECAB5, #44AC98);
+  --accent-grad-hover: linear-gradient(180deg, #6DD6C1, #4DB7A3);
+}
+.btn, .icon-btn, .vp-btn, #side-panel input[type="file"]::file-selector-button {
+  background: var(--raise-grad); border-color: #2E353E; box-shadow: var(--raise);
+  transition: background 120ms var(--ease-mech), box-shadow 160ms var(--ease-mech), border-color 120ms var(--ease-mech), color 120ms var(--ease-mech), transform 80ms var(--ease-mech);
+}
+.btn:hover, .icon-btn:hover, .vp-btn:hover { background: var(--raise-grad-hover); border-color: #39424D; box-shadow: var(--raise-hover); }
+.btn:active, .icon-btn:active, .vp-btn:active { background: var(--surface-2); box-shadow: var(--press); transform: translateY(1px); }
+.btn-primary { background: var(--accent-grad); border-color: #3C9E8B; color: var(--on-accent-fill);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 1px 0 rgba(0,0,0,0.55), 0 3px 8px -2px rgba(0,0,0,0.6); }
+.btn-primary:hover { background: var(--accent-grad-hover); border-color: #44AC98; color: var(--on-accent-fill); }
+.btn-primary:active { background: #3FA592; box-shadow: inset 0 1px 3px rgba(0,0,0,0.35); }
+.btn:disabled, .btn.is-disabled, .btn-primary:disabled, .btn-primary.is-disabled {
+  background: var(--surface); border-color: var(--line-soft); color: var(--text-5); box-shadow: none; transform: none; }
+.btn-ghost, .btn-ghost:hover { box-shadow: none; background: transparent; }
+.btn-ghost:hover { background: var(--bg-hover); }
+/* Segmented controls are a recessed track; the chosen option is a raised key in it. */
+.seg, .seg-view { background: var(--bg-well); box-shadow: var(--well); border-color: #1C2229; }
+.seg button.active, .seg-view button.active { background: var(--raise-grad-hover); color: var(--text); box-shadow: var(--raise); }
+/* Fields hold values: they sit below the surface. */
+input[type="number"], input[type="text"], select, .prop .pv, .search-box, #insp-filter { box-shadow: var(--well); }
+input[type="number"]:focus, input[type="text"]:focus, select:focus, .search-box:focus-within {
+  box-shadow: var(--well), 0 0 0 3px rgba(var(--accent-rgb),0.16); }
+/* Slider: a grooved track and a raised cap you can grab. */
+input[type="range"]::-webkit-slider-runnable-track { height: 3px; box-shadow: inset 0 1px 1px rgba(0,0,0,0.6); }
+input[type="range"]::-webkit-slider-thumb { background: linear-gradient(180deg, #F2F4F6, #BFC6CE);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.55); }
+input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 1px rgba(0,0,0,0.45), 0 3px 6px rgba(0,0,0,0.6); }
+input[type="range"]::-moz-range-thumb { background: linear-gradient(180deg, #F2F4F6, #BFC6CE); box-shadow: 0 0 0 1px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.55); }
+/* Toggle: recessed track. */
+#side-panel input[type="checkbox"], #paint-modal input[type="checkbox"], #intro-modal input[type="checkbox"],
+#export-modal input[type="checkbox"], #poster-overlay input[type="checkbox"] { box-shadow: var(--well); }
+/* Rail: the active tool is a raised key. */
+.rail-btn.active { background: var(--raise-grad); box-shadow: var(--raise); }
+/* Panels step forward from the workspace: the inspector and header cast onto the bench. */
+header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,0.7); }
+.panel#side-panel { position: relative; z-index: 2; box-shadow: 1px 0 0 rgba(0,0,0,0.35), 10px 0 24px -14px rgba(0,0,0,0.8); }
+
+/* Accent vectors on the map get a dark casing so teal reads over snow, rock and forest alike. */
+.leaflet-overlay-pane path:is([stroke="#66CDB8"], [stroke="#4BB8A4"]) {
+  filter: drop-shadow(0 0 0.6px rgba(0,0,0,0.95)) drop-shadow(0 0 2px rgba(0,0,0,0.55)); }
+
+/* ═══ INSPECTOR RHYTHM — one spacing rule instead of dozens of inline margins ═════════
+   Rows 8px apart, sections 22px apart with a rule, prose folded to a single line. */
+#side-panel .ig-body { padding: 2px 16px 20px; gap: 0; }
+#side-panel .ig-body :is(.input-group, .threshold-row, .input-row, .range-row, .btn-row, p, .btn, .prop, .tgl, .row) {
+  margin-bottom: 0 !important; }
+#side-panel .ig-body :is(.input-group, .threshold-row, .input-row, .range-row, .btn-row, p, .btn, .prop, .tgl, .row):first-child { margin-top: 0 !important; }
+#side-panel .ig-body.ig-body > * + *,
+#side-panel .ig-body [id$="-opts"][id$="-opts"] > * + *,
+#side-panel .sub-fold-body.sub-fold-body > * + * { margin-top: 8px !important; }
+#side-panel .ig-body > [id$="-opts"] { padding-left: 10px; border-left: 1px solid var(--line-soft); }
+#side-panel .ig-body.ig-body > .prop + .prop { margin-top: 2px !important; }
+#side-panel .ig-body.ig-body > .sub-head { margin: 22px 0 0 !important; padding-top: 14px; font-size: 10px; letter-spacing: 0.12em; color: var(--text-3); }
+#side-panel .ig-body.ig-body > .sub-head:first-child { margin-top: 6px !important; padding-top: 0; border-top: 0; }
+#side-panel .ig-body.ig-body > .sub-head + * { margin-top: 10px !important; }
+/* Explanatory prose: one quiet line, full text on hover or click. Status lines (with ids) stay whole. */
+#side-panel .ig-body p:not([id]) {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden;
+  font-size: 11px !important; line-height: 1.45; color: var(--text-4) !important; cursor: help; }
+#side-panel .ig-body p:not([id]).open { display: block; cursor: pointer; color: var(--text-3) !important; }
+#side-panel .ig-body p[id]:empty { display: none; }
+/* Consequence captions: one line, under the whole row. */
+.prop .cap { grid-column: 1 / -1; margin: -2px 0 6px; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-toggle { height: 42px; padding: 0 16px; }
+/* An open group reads as one recessed tray, so neighbouring groups stop running together. */
+.insp-group:not(.collapsed) { background: linear-gradient(180deg, rgba(0,0,0,0.16), rgba(0,0,0,0.06) 60px, transparent); }
+.insp-group:not(.collapsed) > .ig-head { box-shadow: inset 0 -1px 0 rgba(255,255,255,0.02); }
+
 @media (prefers-reduced-motion: reduce) {
   .insp-group.anim .ig-body > *, #model-empty .me-steps li { animation: none !important; }
   body.mesh-stale #btn-generate { animation: none; }
@@ -1314,7 +1395,7 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 14px; border-radius
 <header id="topbar">
   <h1 class="logo">
     <span class="brand-mark">
-      <img src="favicon.svg" width="22" height="22" alt="">
+      <img src="favicon.svg?v=teal" width="22" height="22" alt="">
     </span>
     TerraPrint
   </h1>
@@ -2800,8 +2881,8 @@ function exportName(ext, midfix = '') {
 // Mirrors of the design-system ink pair for the primary "action" button in JS-generated
 // contexts (Leaflet popup HTML, canvas draws) where CSS custom properties can't be reached.
 // Update these in one place if --accent or on-accent text ever changes.
-const ACCENT_INK = '#FF8A3D';   // --accent-bright, for Leaflet vector strokes (need a literal)
-const ACCENT_FILL_INK = '#FF7A2F';   // --accent, for vector fills
+const ACCENT_INK = '#66CDB8';   // --accent-bright, for Leaflet vector strokes (need a literal)
+const ACCENT_FILL_INK = '#4BB8A4';   // --accent, for vector fills
 
 let map, drawnItems, drawControl;
 let baseImageryLayer = null, labelLayer = null, tileGridLayer = null;
@@ -2845,7 +2926,7 @@ const MapModule = {
     }).addTo(map);
 
     drawnItems = L.featureGroup().addTo(map);
-    const shapeStyle = { color: ACCENT_INK, weight: 1.5, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 };
+    const shapeStyle = { color: ACCENT_INK, weight: 2, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 };
     drawControl = new L.Control.Draw({
       position: 'topright',
       draw: {
@@ -2937,7 +3018,7 @@ const Permalink = {
     if (!m || !map || !drawnItems) return false;
     const v = m[2].split(',').map(Number);
     if (v.some(x => !isFinite(x))) return false;
-    const style = { color: ACCENT_INK, weight: 1.5, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 };
+    const style = { color: ACCENT_INK, weight: 2, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 };
     const okLat = x => x > -85.06 && x < 85.06, okLon = x => x >= -180 && x <= 180;
     let layer = null, shape = 'rect';
     if (m[1] === 'r' && v.length === 4 && okLat(v[0]) && okLat(v[2]) && okLon(v[1]) && okLon(v[3])
@@ -5000,7 +5081,7 @@ const Quads = {
   select(q, sizeMm = null) {
     const b = L.latLngBounds([[q.s, q.w], [q.n, q.e]]);
     drawnItems.clearLayers();
-    const layer = L.rectangle(b, { color: ACCENT_INK, weight: 1.5, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 });
+    const layer = L.rectangle(b, { color: ACCENT_INK, weight: 2, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 });
     drawnItems.addLayer(layer);
     State.selectedBounds = b;
     State.selectionShape = 'rect';
@@ -11603,6 +11684,17 @@ const Advanced = {
 // ═══════════════════════════════════════════════
 //  INIT
 // ═══════════════════════════════════════════════
+
+// Inspector prose is clamped to one line (see INSPECTOR RHYTHM): click unfolds it, and any
+// clamped paragraph or caption shows its full text as a tooltip on hover.
+document.addEventListener('click', e => {
+  const p = e.target.closest('#side-panel .ig-body p:not([id])');
+  if (p) p.classList.toggle('open');
+});
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('#side-panel .ig-body p:not([id]), #side-panel .prop .cap');
+  if (el && !el.title && el.scrollWidth + el.scrollHeight > el.clientWidth + el.clientHeight + 1) el.title = el.textContent.trim();
+});
 
 function initApp() {
   if (typeof L === 'undefined' || typeof THREE === 'undefined' || typeof JSZip === 'undefined') {
