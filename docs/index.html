@@ -1813,7 +1813,8 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
             <div class="threshold-row">
               <input type="color" id="sat-base-color" value="#444444" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer;" aria-label="Base colour">
               <span>Base</span>
-              <span class="hint">under photo shell</span>
+              <input type="checkbox" id="sat-base-auto" checked style="flex:0 0 auto;margin:0 0 0 auto;" onchange="Advanced._updateSatHigh(); UI.markStale();">
+              <label for="sat-base-auto" class="hint" style="margin:0;" title="Prints the base with the most-used land colour, so it needs no AMS slot of its own. The freed slot becomes another land colour when the area has no water.">match most-used colour</label>
             </div>
           </div>
           <div class="threshold-row">
@@ -1862,6 +1863,11 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
               <span>Tint 7</span>
               <span style="color:var(--text-muted)">≥</span>
               <input type="number" id="adv-thresh-6" value="2700" step="10" aria-label="Tint 7 lower limit, metres"> <span style="color:var(--text-muted)">m</span>
+            </div>
+            <div class="threshold-row">
+              <input type="color" id="adv-color-8" value="#F4F1EA" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer;" aria-label="Tint 8 colour">
+              <span>Tint 8</span>
+              <span class="hint">the slot a shared base frees</span>
             </div>
           </div>
           <button class="btn btn-sm btn-block" style="margin-top:8px;" onclick="Advanced.autofit()">Auto-fit thresholds to tile</button>
@@ -5621,19 +5627,56 @@ const ADV_DEFAULT_COLORS = [
 // The colours that will actually print: the raw band config, then the user's filaments (a
 // series' locked spools, or the nearest owned spool when "Use my filaments" is on).
 function getBandConfig() { return Filaments.apply(getBandConfigRaw()); }
+
+// Photo modes (satellite, hybrid, land cover) print a full-footprint base under a thin colour
+// shell. With "same as most-used colour" on (the default), the base prints with the spool of
+// the land colour covering the most area, so it needs no AMS slot of its own, and the palette
+// takes that slot back as one more land colour; MeshGen gives it to water instead when the
+// tile has any. Measured on the bench tiles: sharing alone cut purge 14–34 % with the land
+// colours unchanged, and the extra colour brings purge back to about where it was.
+function paletteCount() { return document.getElementById('adv-count')?.value === '4' ? 4 : 8; }
+function photoColorMode() {
+  return !!document.getElementById('adv-colors-on')?.checked &&
+    ['satellite', 'hybrid', 'landcover'].includes(document.getElementById('adv-source')?.value);
+}
+function baseShared() { return photoColorMode() && !!document.getElementById('sat-base-auto')?.checked; }
+// AMS slots the palette is sized for, a separate base included.
+function paletteSlots() {
+  if (!document.getElementById('adv-colors-on')?.checked) return 4;
+  return paletteCount() + (photoColorMode() && !baseShared() ? 1 : 0);
+}
+// The base's printed colour: the picker, or (shared) the printed colour with the most land
+// area. In a project the area shares are the project's own, so every quad gets the same base.
+function photoBase(md, cfg) {
+  const pick = (document.getElementById('sat-base-color')?.value || '#444444').toLowerCase();
+  if (!baseShared()) return { hex: pick, shared: false };
+  cfg = cfg || getBandConfig();
+  const n = cfg.colors.length;
+  let share = (Project.active && Project.active.color && Project.active.color.shares) || null;
+  if (!share && md && (md.vertexBands || md.pixelBands)) {
+    const pb = md.vertexBands || md.pixelBands, sm = md.shapeMask;
+    share = new Float64Array(n);
+    for (let i = 0; i < pb.length; i++) if ((!sm || sm[i]) && pb[i] > 0 && pb[i] < n) share[pb[i]]++;
+  }
+  if (!share) return { hex: pick, shared: false };
+  const by = new Map();
+  for (let b = 1; b < n; b++) { const h = cfg.colors[b].hex.toLowerCase(); by.set(h, (by.get(h) || 0) + (share[b] || 0)); }
+  let best = null, bv = 0;
+  for (const [h, v] of by) if (v > bv) { bv = v; best = h; }
+  return best ? { hex: best, shared: true } : { hex: pick, shared: false };
+}
 function getBandConfigRaw() {
   const adv = document.getElementById('adv-colors-on');
   if (adv && adv.checked) {
-    // Palette size: 8 (2 AMS) or 4 (1 AMS).
-    const countSel = document.getElementById('adv-count');
-    const N = countSel && countSel.value === '4' ? 4 : 8;
+    // Palette size: 8 (2 AMS) or 4 (1 AMS), plus the slot a shared base gives back.
+    const N = paletteCount() + (baseShared() ? 1 : 0);
     const names = State.advNames; // class names in land-cover mode, else null
     const colors = [];
     for (let i = 0; i < N; i++) {
       const el = document.getElementById('adv-color-' + i);
       colors.push({
         name: (names && names[i]) || (i === 0 ? 'Water' : 'Tint ' + i),
-        hex: (el && el.value) || ADV_DEFAULT_COLORS[i],
+        hex: (el && el.value) || ADV_DEFAULT_COLORS[i] || '#ECECEC',
       });
     }
     const thresholds = [];
@@ -6088,10 +6131,17 @@ const MeshGen = {
       satellite = true;
       // Series: SER is the locked colour model to replay (null when deriving fresh); CAP records
       // every parameter this pass derives, so "lock from this model" or a new series can keep it.
+      // Land colours: one per band after water. With a shared base the palette has one band
+      // more than the AMS count (getBandConfigRaw), and that slot goes to land unless the tile
+      // has water: water → count − 1 land colours, none → count. A project replays its own
+      // count on every quad, so a quad with a lake and one without keep the same palette.
+      let anyWater = false;
+      for (let i = 0; i < w * h; i++) if (waterMask[i]) { anyWater = true; break; }
       const SER = Project.lockFor(kind, numColors - 1);
-      const CAP = { kind, count: numColors - 1 };
+      const numLandTints = (SER && Project.active && Project.active.count) ? Project.active.count
+        : (baseShared() && anyWater ? numColors - 2 : numColors - 1);
+      const CAP = { kind, count: numLandTints };
       State.colorCapture = CAP;
-      const numLandTints = numColors - 1; // 7 (8 colours) or 3 (4 colours)
       const landMask = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) landMask[i] = waterMask[i] ? 0 : 1;
       let bandColors = []; // hex per land band 1..numLandTints
@@ -6154,7 +6204,7 @@ const MeshGen = {
         // High-elevation split (8-colour only): rock is a small share of a tile's area,
         // so global k-means leaves it one flat colour. Dedicate kHigh tints to a
         // separately-clustered high-elevation tier so rock carries light/shadow detail.
-        const highCount = (numColors === 8)
+        const highCount = (numLandTints >= 7)
           ? (parseInt(document.getElementById('sat-high')?.value) || 0) : 0;
         const assignGlobal = () => {
           const { centroids, refs, assign } = kmeansRGB(srcRgb, landMask, w * h, numLandTints, 12, tintRgb, tintWeight);
@@ -7334,7 +7384,7 @@ const PrintEstimate = {
   // maxSurfZ] in Z. Photographic caps overlap in elevation (many per layer); elevation slabs don't.
   // `groupOf` (optional): band → printed colour. Bands printed from the same spool share an
   // extruder, so moving between them is no swap: their Z spans merge into one range.
-  _changes(bMin, bMax, n, capDepth, base, groupOf = null) {
+  _changes(bMin, bMax, n, capDepth, base, groupOf = null, bg = null) {
     const ranges = [];
     let maxZ = base;
     const gi = new Map();
@@ -7342,6 +7392,7 @@ const PrintEstimate = {
       if (bMax[b] < bMin[b]) continue;      // colour absent from the model
       if (bMax[b] > maxZ) maxZ = bMax[b];
       const g = groupOf ? groupOf[b] : b;
+      if (bg != null && g === bg) continue;  // printed with the base: no swap of its own
       if (gi.has(g)) {
         const r = ranges[gi.get(g)];
         r[0] = Math.min(r[0], bMin[b] - capDepth); r[1] = Math.max(r[1], bMax[b]); r[2].push(b);
@@ -7377,7 +7428,10 @@ const PrintEstimate = {
     let cfg = { colors: [] };
     try { cfg = getBandConfig(); } catch (e) {}
     const groupOf = Array.from({ length: n }, (_, b) => (cfg.colors[b]?.hex || ('#b' + b)).toLowerCase());
-    const { changes, present, perBand, multiLayers } = this._changes(bMin, bMax, n, capDepth, base, groupOf);
+    // A shared base prints with one of the cap colours, which then costs no swaps of its own.
+    let bg = null;
+    try { const pb = photoBase(md, cfg); if (pb.shared) bg = pb.hex; } catch (e) {}
+    const { changes, present, perBand, multiLayers } = this._changes(bMin, bMax, n, capDepth, base, groupOf, bg);
     const grams = (vol / 1000) * this.DENSITY * this.FILL;         // mm³→cm³ × g/cm³ × fill
     const purge = changes * this.G_PER_SWAP + (present > 0 ? multiLayers * this.G_TOWER_PER_LAYER : 0);
     const hours = grams * this.T_PER_G + changes * this.T_PER_CHANGE;
@@ -7866,7 +7920,7 @@ const ThreeMFExport = {
     if (mesh.satellite) {
       const tz = gi => mesh.vertices[gi*3 + 2];
       const capDepth = parseFloat(document.getElementById('sat-depth')?.value) || 2.5;
-      const baseHex = document.getElementById('sat-base-color')?.value || '#444444';
+      const baseHex = photoBase(mesh, cfg).hex;
       // Slope-aware shell: deeper on steep faces so cliffs keep their colour (see _effDepthMap).
       const eff = this._effDepthMap(mesh, capDepth);
 
@@ -11115,8 +11169,9 @@ const Preview = {
 //   • every input/select/textarea value by id (document.getElementById is shimmed to these)
 //   • the State fields it reads (STATE_IN) and the band config, resolved on the page
 //   • the open project (Project.lockFor reads it)
-// and returns the mesh (typed arrays transferred, not copied) plus the State fields MeshGen
-// writes (STATE_OUT) and any toasts it raised. Cancel terminates the worker outright.
+// and returns the mesh (typed arrays transferred, not copied), the State fields MeshGen
+// writes (STATE_OUT), every control value it changed (the photo modes write the derived tints
+// into the colour pickers) and any toasts it raised. Cancel terminates the worker outright.
 // If a worker can't start or a job fails for any reason but cancel, that generate falls back
 // to the main thread, so the worker can only ever make things faster, never break them.
 // Add ?noworker to the URL to force the main thread (for comparison).
@@ -11166,6 +11221,8 @@ var history = { replaceState() {} };
   self.onmessage = e => {
     const { id, args, els, state, cfg, cfgRaw, project, lcLatest } = e.data;
     __els = els; __toasts = [];
+    const before = {};
+    for (const k in els) before[k] = [els[k].value, els[k].checked];
     Object.assign(State, state);
     getBandConfig = () => cfg;
     getBandConfigRaw = () => cfgRaw;
@@ -11174,8 +11231,10 @@ var history = { replaceState() {} };
       const result = MeshGen.generate(...args);
       const out = {};
       for (const k of ${JSON.stringify(this.STATE_OUT)}) out[k] = State[k];
+      const writes = {};
+      for (const k in els) if (els[k].value !== before[k][0] || els[k].checked !== before[k][1]) writes[k] = { value: els[k].value, checked: els[k].checked };
       const bufs = new Set(); views(result, bufs, 0);
-      self.postMessage({ id, ok: true, result, state: out, toasts: __toasts }, [...bufs]);
+      self.postMessage({ id, ok: true, result, state: out, writes, toasts: __toasts }, [...bufs]);
     } catch (err) {
       self.postMessage({ id, ok: false, error: String((err && err.stack) || err) });
     }
@@ -11219,6 +11278,13 @@ var history = { replaceState() {} };
   },
   _apply(msg) {
     for (const k of this.STATE_OUT) State[k] = msg.state[k];
+    // Controls MeshGen set (the photo modes write the derived tints into the colour pickers).
+    for (const [id, v] of Object.entries(msg.writes || {})) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (el.value !== v.value) el.value = v.value;
+      if (el.checked !== v.checked) el.checked = v.checked;
+    }
     for (const [m, o] of msg.toasts || []) toast(m, o);
     return msg.result;
   },
@@ -11381,7 +11447,7 @@ const UI = {
     }
     const badge = document.getElementById('print-badge');
     if (badge) {
-      let n = 4; try { n = getBandConfig().colors.length; } catch (e) {}
+      let n = 4; try { n = State.meshData ? ExportDialog._colors(State.meshData).length : paletteSlots(); } catch (e) {}
       badge.textContent = State.meshData ? `Print · ${n} filaments` : 'Print';
     }
 
@@ -11937,7 +12003,7 @@ const Project = {
   lockFor(kind, count) {
     const p = this.active;
     if (!p || !p.color) return null;
-    if (p.kind !== kind || p.count !== count) {
+    if (p.kind !== kind || p.count > count) {
       toast(`Project “${p.name}” was made from ${p.kind} colour; this model fell back to ${kind}, so colours are not locked.`, 6000);
       return null;
     }
@@ -12361,7 +12427,7 @@ const Filaments = {
     const capDepth = parseFloat(document.getElementById('sat-depth')?.value) || 2.5;
     // Slots left for the bands: the photo base and the frame take theirs first.
     const photo = document.getElementById('adv-colors-on')?.checked && ['satellite', 'hybrid', 'landcover'].includes(document.getElementById('adv-source')?.value);
-    const reserved = (photo ? 1 : 0) + (document.getElementById('frame-enable')?.checked ? 2 : 0);
+    const reserved = (photo && !baseShared() ? 1 : 0) + (document.getElementById('frame-enable')?.checked ? 2 : 0);
     const cap = Math.max(1, 4 * (parseInt(document.getElementById('ams-units')?.value) || 1) - reserved);
     const total = sc.bCount.reduce((a, b) => a + b, 0) || 1;
     const share = Array.from(sc.bCount, c => c / total);
@@ -12452,8 +12518,11 @@ const Filaments = {
   lastStats: null,
   apply(cfg) {
     const p = typeof Project !== 'undefined' ? Project.active : null;
-    if (p && p.filaments && p.filaments.length === cfg.colors.length) {
-      return { ...cfg, colors: p.filaments.map(f => ({ name: f.name, hex: f.hex, spool: f.spool })) };
+    // Locked spools. A project made before the shared base has one band fewer than today's
+    // palette; MeshGen replays the project's own land-colour count, so the extra band never
+    // gets pixels and keeps its design colour.
+    if (p && p.filaments && p.filaments.length && p.filaments.length <= cfg.colors.length) {
+      return { ...cfg, colors: cfg.colors.map((c, i) => p.filaments[i] ? { name: p.filaments[i].name, hex: p.filaments[i].hex, spool: p.filaments[i].spool } : c) };
     }
     if (!this.snapOn()) { this.lastStats = null; return cfg; }
     const md = State.meshData;
@@ -13180,8 +13249,10 @@ const ExportDialog = {
     const add = (name, hex, grams) => { const k = hex.toLowerCase(); if (seen.has(k)) { const o = out.find(x => x.hex === k); if (grams) o.grams += grams; return; } seen.add(k); out.push({ name, hex: k, grams: grams || 0 }); };
     const pe = md && md.printEstimate;
     const photo = (document.getElementById('adv-colors-on')?.checked) && ['satellite', 'hybrid', 'landcover'].includes(document.getElementById('adv-source')?.value);
-    if (photo) add('Base', document.getElementById('sat-base-color')?.value || '#444444', 0);
+    const pbase = photo ? photoBase(md) : null;
+    if (pbase && !pbase.shared) add('Base', pbase.hex, 0);
     for (const b of (pe && pe.bands) || []) add(b.name, b.hex, b.grams);
+    if (pbase && pbase.shared) { const o = out.find(x => x.hex === pbase.hex); if (o) o.name += ' + base'; else add('Base', pbase.hex, 0); }
     if (document.getElementById('frame-enable')?.checked) { add('Frame', '#2B2B2B', 0); add('Frame text', '#F5F5F5', 0); }
     return out;
   },
@@ -13854,6 +13925,21 @@ const Advanced = {
     const cnt = document.getElementById('adv-count')?.value;
     document.getElementById('sat-high-group').style.display =
       (src === 'satellite' && cnt === '8') ? 'flex' : 'none';
+    this._syncRows();
+  },
+
+  // One tint row per band (getBandConfigRaw), so the slot a shared base frees shows as a
+  // picker of its own; the base picker greys out while the base follows the palette.
+  _syncRows() {
+    let N = 4; try { N = getBandConfigRaw().colors.length; } catch (e) {}
+    const extra = document.getElementById('adv-extra');
+    if (extra) extra.style.display = N > 4 ? 'block' : 'none';
+    for (let i = 4; i <= 8; i++) {
+      const row = document.getElementById('adv-color-' + i)?.closest('.threshold-row');
+      if (row) row.style.display = i < N ? '' : 'none';
+    }
+    const pick = document.getElementById('sat-base-color');
+    if (pick) { const on = baseShared(); pick.disabled = on; pick.style.opacity = on ? '0.35' : ''; }
   },
 
   _count() {
@@ -13933,7 +14019,7 @@ function initApp() {
     const advOn = document.getElementById('adv-colors-on')?.checked;
     const src = advOn ? (document.getElementById('adv-source')?.value || 'elevation') : 'elevation';
     const label = { elevation: 'elevation', satellite: 'satellite', hybrid: 'hybrid', landcover: 'land cover' }[src] || src;
-    let n = 4; try { n = getBandConfig().colors.length; } catch (e) {}
+    let n = 4; try { n = paletteSlots(); } catch (e) {}
     el.textContent = `${label} · ${n} color${n === 1 ? '' : 's'}`;
   };
   // One-line summaries on each collapsed drawer group. Defensive: missing ids are skipped.
@@ -13947,7 +14033,7 @@ function initApp() {
     const advOn = document.getElementById('adv-colors-on')?.checked;
     const src = advOn ? (document.getElementById('adv-source')?.value || 'elevation') : 'elevation';
     const label = { elevation: 'Elevation', satellite: 'Satellite', hybrid: 'Hybrid', landcover: 'Land cover' }[src] || src;
-    let n = 4; try { n = getBandConfig().colors.length; } catch (e) {}
+    let n = 4; try { n = paletteSlots(); } catch (e) {}
     set('sum-imagery', `${label} · ${n} filaments`);
     const feats = [];
     if (document.getElementById('buildings-enable')?.checked) feats.push('buildings');

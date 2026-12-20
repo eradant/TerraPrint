@@ -517,3 +517,21 @@ colour's area spans 85–95 % of its full height range. Removing them meant reco
 areas (Rainier: 4.3 % of the surface, ΔE ≈ 45, for 51 g), which is an accuracy loss. Thinner
 caps barely help either (Rainier: 1205 swaps at 2.5 mm, 1157 at 0.6 mm). The real levers stay
 what's built: fewer colours (palette solving), flush into infill, and fewer layers.
+
+## Shared base: built 2026-12-20
+
+In photo modes the base now prints with the most-used land colour (toggle "match most-used
+colour", on by default), so it takes no AMS slot. The freed slot becomes one more land colour
+when the area has no water. In a project, the base and land-colour count come from the
+project, so quads stay identical. Bench, 4-colour mode, before → after:
+
+| Tile | Land colours | Purge |
+|---|---|---|
+| Rainier | 3 → 4 | 269 → 266 g |
+| Hood (hybrid) | 3 → 4 | 163 → 175 g |
+| Grand Canyon | 3 → 4 | 140 → 102 g |
+| Diamond Lake | 3 → 4 | 88 → 59 g |
+| Palouse | 3 → 4 | 26 → 26 g |
+
+With 3 land colours and a shared base, purge fell 14–34 % (Rainier 231 g); the 4th colour
+spends most of that back on mountains. Needs a print to judge whether the 4th colour reads.
