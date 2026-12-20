@@ -1060,6 +1060,16 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 .is-locked { opacity: 0.5; }
 .is-locked, .is-locked * { cursor: not-allowed !important; }
 .proj-list { display: flex; flex-direction: column; gap: 6px; }
+.bench-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bench-table th { text-align: left; font-weight: 500; color: var(--text-3); font-size: 11px; padding: 0 8px 6px 0; border-bottom: 1px solid var(--line); }
+.bench-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: middle; font-variant-numeric: tabular-nums; }
+.bench-table .bn-name { color: var(--text); }
+.bench-table .bn-sub { color: var(--text-3); font-size: 11px; margin-top: 2px; }
+.bench-table .bn-sw { white-space: nowrap; }
+.bench-table .bn-sw i { display: inline-block; width: 10px; height: 14px; margin-right: 1px; border-radius: 1px; }
+.bench-table .bn-t { color: var(--text-3); text-align: right; }
+.bn-ok { color: var(--accent); } .bn-warn { color: var(--warning); } .bn-bad { color: var(--danger); }
+.bn-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .proj-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: var(--radius-lg); background: var(--surface-2); }
 .proj-row.on { box-shadow: inset 0 0 0 1px var(--accent); }
 .proj-row .pr-main { flex: 1; min-width: 0; }
@@ -1614,6 +1624,12 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
           <label for="snap-filaments">Print with my filaments</label>
           <button type="button" class="btn btn-sm btn-ghost" data-proj-free onclick="Filaments.open()" title="Tick the spools you own"><span id="snap-note">add spools</span></button>
           <input type="checkbox" id="snap-filaments" onchange="Filaments._changed()">
+        </div>
+        <div class="prop" id="snap-weight-row" hidden data-k="filament swaps purge balance colour truth solver">
+          <label for="snap-weight" title="How hard to work at cutting colour swaps. Left keeps every band its closest spool; right merges similar bands onto one spool and keeps within your AMS.">Fewer swaps</label>
+          <input type="range" id="snap-weight" min="0" max="100" step="5" value="30" oninput="document.getElementById('snap-weight-val').textContent = this.value" onchange="Filaments._changed()" aria-label="Balance colour truth against fewer swaps">
+          <span class="pv"><span id="snap-weight-val">30</span><i>%</i></span>
+          <div class="cap" id="snap-result"></div>
         </div>
         <div id="std-colors" data-k="thresholds lowland forest alpine water">
           <div class="threshold-row">
@@ -2371,6 +2387,32 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
 </div>
 
 <!-- ─── Projects ─── -->
+<div id="bench-modal" class="modal-scrim">
+  <div class="dialog" style="width:min(860px,96vw);">
+    <div class="dialog-head">
+      <div style="flex:1;min-width:0;">
+        <h2>Colour bench</h2>
+        <p>Golden tiles run through colour detection twice each, compared with a saved baseline. Use it before and after changing the colour pipeline.</p>
+      </div>
+      <button type="button" class="icon-btn" onclick="Bench.close()" aria-label="Close">✕</button>
+    </div>
+    <div class="rule rule-22" aria-hidden="true"></div>
+    <div class="dialog-body">
+      <table class="bench-table">
+        <thead><tr><th>Tile</th><th>Palette</th><th>Repeat</th><th>Bands vs baseline</th><th>Palette ΔE</th><th></th></tr></thead>
+        <tbody id="bench-rows"></tbody>
+      </table>
+      <p class="hint" id="bench-meta" style="margin-top:10px;"></p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" onclick="Bench.addCurrent()">Add current area</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn" id="bench-save" onclick="Bench.saveBaseline()" disabled>Save as baseline</button>
+      <button type="button" class="btn btn-primary" id="bench-run">Run all</button>
+    </div>
+  </div>
+</div>
+
 <div id="project-modal" class="modal-scrim">
   <div class="dialog" style="width:min(560px,94vw);">
     <div class="dialog-head">
@@ -6289,6 +6331,8 @@ const MeshGen = {
           for (let k = 0; k < LC_RGB.length; k++) { if (k === LC_WATER) continue; const d = colDist(c, k); if (d < bd) { bd = d; best = k; } }
           return best;
         };
+        // LAND COVER: the colour image IS the class raster (exact class colours, no blends).
+        const cls = classifyLandcover(colorImage.rgb, w * h);
         const area = new Array(LANDCOVER_CLASSES.length).fill(0);
         const landCls = new Int16Array(w * h);
         for (let i = 0; i < w * h; i++) {
@@ -6319,6 +6363,10 @@ const MeshGen = {
       // any below `minIsland` px into its dominant land neighbour. Used as a printability
       // floor (photo), as the Detail-scaled cleaner (land cover), and to clear the speckle
       // DEM noise leaves along an elevation threshold.
+      // Project edge-margin pass: a region touching the grid edge may continue past it, so its
+      // true size is unknown — keep it (the margin keeps that edge away from the model). Without
+      // this a region crossing a seam is merged in one quad and kept in the other.
+      const keepEdge = !!State.slicAnchor;
       const removeIslands = (minIsland) => {
         for (let pass = 0; pass < 6 && minIsland > 0; pass++) {
           const lbl = new Int32Array(w * h).fill(-1);
@@ -6341,6 +6389,7 @@ const MeshGen = {
             }
             comp++;
             if (cells.length >= minIsland) continue;
+            if (keepEdge && cells.some(i => { const r = (i / w) | 0, c = i % w; return r === 0 || c === 0 || r === h - 1 || c === w - 1; })) continue;
             const cnt = {};
             for (const i of cells) {
               const r = (i / w) | 0, c = i % w;
@@ -6442,7 +6491,9 @@ const MeshGen = {
         // borders fall onto neighbouring superpixel edges, so edge-adherence is preserved.
         const pxMm2 = (meshW / w) * (meshH / h);
         const minPrintPx = Math.max(0, Math.round((1.5 * 1.5) / Math.max(1e-6, pxMm2)));
-        const detailIsland = Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * w * h);
+        // Scaled by the MODEL's area: in a project margin pass the grid is larger than the model,
+        // and the threshold has to match what Free mode applies to the same model.
+        const detailIsland = Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * (State.marginModelPx || w * h));
         removeIslands(Math.max(minPrintPx, detailIsland));
 
         // Hybrid: now that regions are final, set each band's printed colour to the mean PHOTO
@@ -6471,7 +6522,7 @@ const MeshGen = {
         // Land cover (classified raster, already edge-clean): keep the 3×3 despeckle +
         // Detail-scaled island removal.
         despeckle3x3(Math.max(0, Math.round((10 - detail) * 0.8))); // 1→7 … 10→0
-        removeIslands(Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * w * h));
+        removeIslands(Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * (State.marginModelPx || w * h)));
       }
 
       // Series: the printed tints are the locked ones (hybrid recomputes means per tile above).
@@ -7230,11 +7281,14 @@ const PrintEstimate = {
     // actually ships rather than the classifier's raw output.
     const gw = md.gridW, gh = md.gridH, V = md.vertices, sm = md.shapeMask;
     const pb = md.vertexBands || md.pixelBands;
-    const n = getBandConfig().colors.length;
+    // Raw config: the band count is the same either way, and the filament solver calls _scan
+    // from inside getBandConfig(), so reading the solved config here would recurse.
+    const n = getBandConfigRaw().colors.length;
     const cellArea = (md.meshW * md.meshH) / (gw * gh);   // mm² per grid vertex (heightfield)
     let vol = 0;
     const bMin = new Float64Array(n).fill(Infinity), bMax = new Float64Array(n).fill(-Infinity);
     const bVol = new Float64Array(n);       // per-band column volume — the ledger's mass split
+    const bCount = new Float64Array(n);     // per-band top-surface cells — what the eye sees
     const heights = [];
     for (let gi = 0; gi < gw * gh; gi++) {
       if (sm && !sm[gi]) continue;
@@ -7246,28 +7300,36 @@ const PrintEstimate = {
         if (z < bMin[b]) bMin[b] = z;
         if (z > bMax[b]) bMax[b] = z;
         bVol[b] += z * cellArea;
+        bCount[b]++;
       }
     }
-    return { vol, bMin, bMax, bVol, n, heights, base: md.baseHeight };
+    return { vol, bMin, bMax, bVol, bCount, n, heights, base: md.baseHeight };
   },
 
   // Tool changes ≈ per-layer count of caps present (the base is the background colour; each cap
   // exposed in a layer costs a swap). A cap follows the surface, so it spans [minSurfZ − capDepth,
   // maxSurfZ] in Z. Photographic caps overlap in elevation (many per layer); elevation slabs don't.
-  _changes(bMin, bMax, n, capDepth, base) {
+  // `groupOf` (optional): band → printed colour. Bands printed from the same spool share an
+  // extruder, so moving between them is no swap: their Z spans merge into one range.
+  _changes(bMin, bMax, n, capDepth, base, groupOf = null) {
     const ranges = [];
     let maxZ = base;
+    const gi = new Map();
     for (let b = 0; b < n; b++) {
       if (bMax[b] < bMin[b]) continue;      // colour absent from the model
-      ranges.push([bMin[b] - capDepth, bMax[b], b]);
       if (bMax[b] > maxZ) maxZ = bMax[b];
+      const g = groupOf ? groupOf[b] : b;
+      if (gi.has(g)) {
+        const r = ranges[gi.get(g)];
+        r[0] = Math.min(r[0], bMin[b] - capDepth); r[1] = Math.max(r[1], bMax[b]); r[2].push(b);
+      } else { gi.set(g, ranges.length); ranges.push([bMin[b] - capDepth, bMax[b], [b]]); }
     }
     let changes = 0, multiLayers = 0;
     const perBand = new Float64Array(n);    // swaps INTO each colour: one per layer it appears in
     const lh = this.LAYER_H;
     for (let z = base; z <= maxZ + 1e-6; z += lh) {
       let c = 0;
-      for (const r of ranges) if (z >= r[0] && z <= r[1]) { c++; perBand[r[2]]++; }
+      for (const r of ranges) if (z >= r[0] && z <= r[1]) { c++; for (const b of r[2]) perBand[b] += 1 / r[2].length; }
       changes += c;
       if (c > 0) multiLayers++;
     }
@@ -7289,7 +7351,10 @@ const PrintEstimate = {
   compute(md) {
     const { vol, bMin, bMax, bVol, n, heights, base } = this._scan(md);
     const capDepth = parseFloat(document.getElementById('sat-depth')?.value) || 2.5;
-    const { changes, present, perBand, multiLayers } = this._changes(bMin, bMax, n, capDepth, base);
+    let cfg = { colors: [] };
+    try { cfg = getBandConfig(); } catch (e) {}
+    const groupOf = Array.from({ length: n }, (_, b) => (cfg.colors[b]?.hex || ('#b' + b)).toLowerCase());
+    const { changes, present, perBand, multiLayers } = this._changes(bMin, bMax, n, capDepth, base, groupOf);
     const grams = (vol / 1000) * this.DENSITY * this.FILL;         // mm³→cm³ × g/cm³ × fill
     const purge = changes * this.G_PER_SWAP + (present > 0 ? multiLayers * this.G_TOWER_PER_LAYER : 0);
     const hours = grams * this.T_PER_G + changes * this.T_PER_CHANGE;
@@ -7301,11 +7366,18 @@ const PrintEstimate = {
     const hours4 = grams * this.T_PER_G + changes4 * this.T_PER_CHANGE;
     // Per-band split for the ledger. Shares come from the same volume scan as `grams`, so the
     // bar, the per-band masses and the total are one number, never three estimates.
-    let cfg = { colors: [] };
-    try { cfg = getBandConfig(); } catch (e) {}
+    // One entry per printed colour: bands the filament solver put on the same spool merge.
     const bands = [];
     for (let b = 0; b < n; b++) {
       if (!bVol[b]) continue;
+      const hex = (cfg.colors[b]?.hex || '#888888');
+      const same = bands.find(x => x.hex.toLowerCase() === hex.toLowerCase());
+      if (same) {
+        same.grams += Math.round((bVol[b] / 1000) * this.DENSITY * this.FILL);
+        same.share += vol > 0 ? bVol[b] / vol : 0;
+        same.purge += Math.round(perBand[b] * this.G_PER_SWAP);
+        continue;
+      }
       bands.push({
         name: cfg.colors[b]?.name || ('Tint ' + b),
         hex:  cfg.colors[b]?.hex  || '#888888',
@@ -10638,7 +10710,7 @@ const Preview = {
     return true;
   },
 
-  showMesh(meshData) {
+  showMesh(meshData, opts = {}) {
     // The model half stops being an empty state the moment a mesh exists.
     document.body.classList.remove('no-model');
     // init() is allowed to fail (no WebGL); everything downstream of it — the mesh, the ledger,
@@ -10697,7 +10769,7 @@ const Preview = {
     const maxDim = Math.max(size.x, size.y, size.z);
     this._fitBase = maxDim;
     this._fitRadius = this._fitDistance();
-    this.spherical.radius = this._fitRadius;
+    if (!opts.keepView) this.spherical.radius = this._fitRadius;
 
     // Start render loop if not running
     this.invalidate();   // a fresh mesh always needs a draw, even at an unchanged camera
@@ -11507,10 +11579,12 @@ const Project = {
   // Edge margin: classify the model's colours over its bounds grown by MARGIN of a side, on the
   // same cell pitch, and return the crop for the model itself. Grid rows and columns are linear
   // in lat/lon, so growing by whole cells keeps every interior cell on the same ground.
-  // Measured on two adjacent Rainier quads (satellite, 8 colours): seam agreement 50% free,
-  // 73% locked palette only, 97% with this 15% margin + anchored, 2-round superpixels — the
-  // same as neighbouring columns inside one model.
-  MARGIN: 0.15,
+  // Measured with the bench (?bench) on two adjacent Rainier quads, satellite, 8 colours, as
+  // the share of the shared edge where both quads chose the same band: free ≈ 47 %; locked
+  // palette only ≈ 73 %; with anchored 2-round superpixels, edge-safe island cleanup and this
+  // 25 % margin 96 % / 100 % / 99 % at 256 / 384 / 512 samples. A 15 % margin scored 88–99 %:
+  // Detail-scaled island cleanup cascades further in than 15 % at low resolution.
+  MARGIN: 0.25,
   async marginBands(bounds, res, signal) {
     const p = this.active;
     if (!p || !p.color || !bounds) return null;
@@ -11521,9 +11595,10 @@ const Project = {
     showLoading('Reading colour around the edges…');
     // Global cell index of this grid's NW corner, on the model's own pitch.
     State.slicAnchor = { ox: Math.round((w - k * dx) / dx), oy: Math.round(-(n + k * dy) / dy) };
+    State.marginModelPx = res * res;
     let r;
     try { r = await UI._buildMeshForBounds(big, R, this.tileScaleFor(big), signal, { colorOnly: true }); }
-    finally { State.slicAnchor = null; }
+    finally { State.slicAnchor = null; State.marginModelPx = null; }
     if (!r || !r.colorOnly || r.colorOnly.length !== R * R) return null;
     const out = new Uint8Array(res * res);
     for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) out[y * res + x] = r.colorOnly[(y + k) * R + (x + k)];
@@ -11635,7 +11710,7 @@ const Project = {
     this._save();
     this.activate(rec.id, { quiet: true });
     // Lock the spools too, so a later change to the filament library can't recolour the project.
-    if (Filaments.snapOn()) { rec.filaments = getBandConfigRaw().colors.length ? Filaments.snap(getBandConfigRaw().colors) : null; this._save(); this.renderCard(); }
+    if (Filaments.snapOn()) { rec.filaments = getBandConfigRaw().colors.length ? getBandConfig().colors.map(c => ({ name: c.name, hex: c.hex, spool: c.spool })) : null; this._save(); this.renderCard(); }
     if (State.meshData) UI.markStale();
     toast(`Project “${name}” created — Generate to apply it to this model.`, 5000);
     return rec;
@@ -11855,16 +11930,165 @@ const Filaments = {
       return f ? { name: f.name, hex: f.hex, spool: f.id, design: c.hex } : c;
     });
   },
+  // ── palette solving ──
+  //
+  // Picks a spool for every band from the ones you own, trading colour against purge.
+  //   cost = (1 − w)·colour/colour₀ + w·purge/purge₀ + 2w·(spools beyond the free AMS slots)
+  // colour  = surface-weighted mean ΔE (each band's design tint → its spool)
+  //         + 2 × contrast lost: for every pair of bands, how much of their design difference
+  //           the two spools fail to keep, weighted by how much border the pair shares.
+  //           Photo tints are dark and hazy, so truth alone sends every forest band to
+  //           charcoal; contrast is what keeps the terrain legible.
+  // purge   = swap + tower grams from PrintEstimate's model, where bands that share a spool
+  //           share an extruder (no swap between them)
+  // ₀       = colour of the better starting point, purge of the design palette (every band its
+  //           own spool), so w is a 0–1 dial, not a unit puzzle. At w = 0 the AMS is ignored.
+  // Search: start from nearest and from the one-spool-per-band snap, then repeat the best single
+  // move (one band → any spool), group recolour or group merge until nothing improves.
+  // Absent from the model (no mesh yet, or a band with no cells): nearest spool.
+  AMS_PENALTY: 2,
+  get weight() { return (parseFloat(document.getElementById('snap-weight')?.value) || 0) / 100; },
+  _mdSeq: 0,
+  solve(colors, md) {
+    const own = this.owned();
+    if (!own.length) return { colors, stats: null };
+    const lab = hex => rgbToLab(new Uint8Array([1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16))), 1);
+    const F = own.map(f => lab(f.hex)), n = colors.length, m = own.length;
+    const dist = colors.map(c => { const d = lab(c.hex); return F.map(f => Math.hypot(d[0] - f[0], d[1] - f[1], d[2] - f[2])); });
+    const nearest = dist.map(r => r.indexOf(Math.min(...r)));
+    const out = a => colors.map((c, i) => ({ name: own[a[i]].name, hex: own[a[i]].hex, spool: own[a[i]].id, design: c.hex }));
+
+    let sc = null;
+    if (md && md.vertices) { try { sc = PrintEstimate._scan(md); } catch (e) { sc = null; } }
+    if (!sc || sc.n !== n) return { colors: out(nearest), stats: null };
+
+    const PE = PrintEstimate, lh = PE.LAYER_H;
+    const capDepth = parseFloat(document.getElementById('sat-depth')?.value) || 2.5;
+    // Slots left for the bands: the photo base and the frame take theirs first.
+    const photo = document.getElementById('adv-colors-on')?.checked && ['satellite', 'hybrid', 'landcover'].includes(document.getElementById('adv-source')?.value);
+    const reserved = (photo ? 1 : 0) + (document.getElementById('frame-enable')?.checked ? 2 : 0);
+    const cap = Math.max(1, 4 * (parseInt(document.getElementById('ams-units')?.value) || 1) - reserved);
+    const total = sc.bCount.reduce((a, b) => a + b, 0) || 1;
+    const share = Array.from(sc.bCount, c => c / total);
+    // Each present band as a layer interval; a spool's swaps = layers in the union of its bands.
+    const iv = [];
+    for (let b = 0; b < n; b++) if (sc.bMax[b] >= sc.bMin[b]) iv[b] = [Math.ceil((sc.bMin[b] - capDepth - sc.base) / lh), Math.floor((sc.bMax[b] - sc.base) / lh)];
+    const present = iv.map((v, b) => v ? b : -1).filter(b => b >= 0);
+    // Shared border per band pair, from the classified grid.
+    const pbg = md.vertexBands || md.pixelBands, gw = md.gridW, gh = md.gridH;
+    const adj = Array.from({ length: n }, () => new Float64Array(n));
+    let adjT = 0;
+    if (pbg && gw && gh) {
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const i = y * gw + x, a0 = pbg[i];
+        if (x + 1 < gw) { const a1 = pbg[i + 1]; if (a1 !== a0 && a0 < n && a1 < n) { adj[a0][a1]++; adj[a1][a0]++; adjT++; } }
+        if (y + 1 < gh) { const a1 = pbg[i + gw]; if (a1 !== a0 && a0 < n && a1 < n) { adj[a0][a1]++; adj[a1][a0]++; adjT++; } }
+      }
+    }
+    const DL = colors.map(c => lab(c.hex));
+    const dd = (i, j) => Math.hypot(DL[i][0] - DL[j][0], DL[i][1] - DL[j][1], DL[i][2] - DL[j][2]);
+    const ds = (p, q) => Math.hypot(F[p][0] - F[q][0], F[p][1] - F[q][1], F[p][2] - F[q][2]);
+    const pairs = [];
+    for (const i of present) for (const j of present) if (i < j && adj[i][j] > 0) pairs.push([i, j, adj[i][j] / (2 * adjT), dd(i, j)]);
+    const contrastAll = pairs.reduce((t, [, , wgt, d]) => t + wgt * d, 0) || 1;
+    let lo = Infinity, hi = -Infinity;
+    for (const b of present) { lo = Math.min(lo, iv[b][0]); hi = Math.max(hi, iv[b][1]); }
+    const towerG = present.length ? (hi - Math.max(lo, 0) + 1) * PE.G_TOWER_PER_LAYER : 0;
+    const figures = a => {
+      let colour = 0, lost = 0;
+      for (const [i, j, wgt, d] of pairs) {
+        // Swapping which band is lighter reads as wrong terrain, so a flip loses it all.
+        const dLd = DL[i][0] - DL[j][0], dLs = F[a[i]][0] - F[a[j]][0];
+        // A wide spool step against a near-even design step is a flip too, and is charged for
+        // the false contrast it prints.
+        const flip = dLd * dLs < 0 && (Math.abs(dLd) > 4 || Math.abs(dLs) > 8);
+        lost += wgt * (flip ? d + Math.abs(dLs) : Math.max(0, d - ds(a[i], a[j])));
+      }
+      const by = new Map();
+      for (const b of present) {
+        colour += share[b] * dist[b][a[b]];
+        if (!by.has(a[b])) by.set(a[b], []);
+        by.get(a[b]).push(iv[b]);
+      }
+      let layers = 0;
+      for (const list of by.values()) {
+        list.sort((x, y) => x[0] - y[0]);
+        let s0 = list[0][0], e0 = list[0][1];
+        for (let k = 1; k < list.length; k++) {
+          if (list[k][0] <= e0 + 1) e0 = Math.max(e0, list[k][1]);
+          else { layers += e0 - s0 + 1; s0 = list[k][0]; e0 = list[k][1]; }
+        }
+        layers += e0 - s0 + 1;
+      }
+      return { dE: colour, lost, colour: colour + 2 * lost, purge: layers * PE.G_PER_SWAP + towerG, spools: by.size };
+    };
+    const w = this.weight;
+    const uniq = this.snap(colors).map(c => Math.max(0, own.findIndex(f => f.id === c.spool)));
+    let designLayers = 0; for (const b of present) designLayers += iv[b][1] - iv[b][0] + 1;
+    const designPurge = designLayers * PE.G_PER_SWAP + towerG;
+    const c0 = Math.max(Math.min(figures(nearest).colour, figures(uniq).colour), 2), p0 = Math.max(designPurge, 1);
+    const J = a => { const f = figures(a); return (1 - w) * f.colour / c0 + w * f.purge / p0 + w * this.AMS_PENALTY * Math.max(0, f.spools - cap); };
+
+    const search = start => {
+      const a = start.slice();
+      let best = J(a);
+      for (let pass = 0; pass < 40; pass++) {
+        let move = null, mv = best - 1e-9;
+        const tryA = (cand) => { const v = J(cand); if (v < mv) { mv = v; move = cand; } };
+        for (const b of present) for (let j = 0; j < m; j++) if (j !== a[b]) { const c = a.slice(); c[b] = j; tryA(c); }
+        const used = [...new Set(present.map(b => a[b]))];
+        for (const g of used) for (let j = 0; j < m; j++) if (j !== g) {
+          const c = a.map((v, b) => (v === g && iv[b]) ? j : v); tryA(c);   // recolour or merge a whole spool's bands
+        }
+        if (!move) break;
+        for (let b = 0; b < n; b++) a[b] = move[b];
+        best = mv;
+      }
+      return { a, v: best };
+    };
+    const r1 = search(nearest), r2 = search(uniq);
+    const win = r2.v < r1.v ? r2 : r1;
+    // Bands absent from the model keep their nearest spool.
+    for (let b = 0; b < n; b++) if (!iv[b]) win.a[b] = nearest[b];
+    const fw = figures(win.a);
+    return { colors: out(win.a), stats: { spools: fw.spools, dE: fw.dE, contrast: 1 - fw.lost / contrastAll, purge: fw.purge, designPurge, cap, bands: present.length } };
+  },
   _cache: null,
+  lastStats: null,
   apply(cfg) {
     const p = typeof Project !== 'undefined' ? Project.active : null;
     if (p && p.filaments && p.filaments.length === cfg.colors.length) {
       return { ...cfg, colors: p.filaments.map(f => ({ name: f.name, hex: f.hex, spool: f.spool })) };
     }
-    if (!this.snapOn()) return cfg;
-    const key = cfg.colors.map(c => c.hex).join(',');
-    if (!this._cache || this._cache.key !== key) this._cache = { key, colors: this.snap(cfg.colors) };
+    if (!this.snapOn()) { this.lastStats = null; return cfg; }
+    const md = State.meshData;
+    if (md && !md._fid) md._fid = ++this._mdSeq;
+    const key = [cfg.colors.map(c => c.hex).join(','), this.owned().map(f => f.id + f.hex).join(','), this.weight,
+      document.getElementById('ams-units')?.value, document.getElementById('layer-height')?.value, md ? md._fid : 0].join('|');
+    if (!this._cache || this._cache.key !== key) {
+      if (this._solving) return { ...cfg, colors: this.snap(cfg.colors) };   // re-entry from _scan
+      this._solving = true;
+      try { const r = this.solve(cfg.colors, md); this._cache = { key, colors: r.colors }; this.lastStats = r.stats; }
+      finally { this._solving = false; }
+      this.renderSolve();
+    }
     return { ...cfg, colors: this._cache.colors };
+  },
+  renderSolve() {
+    const row = document.getElementById('snap-weight-row'), el = document.getElementById('snap-result');
+    if (row) row.hidden = !this.snapOn();
+    const wv = document.getElementById('snap-weight-val');
+    if (wv) wv.textContent = Math.round(this.weight * 100);
+    if (!el) return;
+    const st = this.lastStats;
+    if (!this.snapOn()) { el.textContent = ''; return; }
+    if (!st) { el.textContent = 'Generate to balance colour against swaps.'; return; }
+    const saved = Math.round(st.designPurge - st.purge);
+    el.textContent = `${st.spools} spool${st.spools === 1 ? '' : 's'} · ${Math.round(st.contrast * 100)}% contrast · −${Math.max(0, saved)} g purge`
+      + (st.spools > st.cap ? ` · ${st.spools - st.cap} over AMS` : '');
+    el.title = `${st.spools} spools for ${st.bands} bands. ${Math.round(st.contrast * 100)}% of the design's contrast between neighbouring bands survives; `
+      + `mean colour error ΔE ${st.dE.toFixed(1)}. Purge ≈${Math.round(st.purge)} g against ≈${Math.round(st.designPurge)} g with every band its own spool.`
+      + (st.spools > st.cap ? ` Needs more than the ${st.cap} free AMS slots.` : '');
   },
 
   // ── library dialog ──
@@ -11893,7 +12117,14 @@ const Filaments = {
   },
   _changed() {
     this._count();
-    if (State.meshData) { try { State.meshData.printEstimate = PrintEstimate.compute(State.meshData); } catch (e) {} Ledger.render(); UI.markStale(); }
+    this._cache = null;
+    if (State.meshData) {
+      try { State.meshData.printEstimate = PrintEstimate.compute(State.meshData); } catch (e) {}
+      Ledger.render();
+      // Palette only: the geometry is unchanged, so repaint rather than regenerate.
+      try { Preview.showMesh(State.meshData, { keepView: true }); } catch (e) { UI.markStale(); }
+    }
+    this.renderSolve();
   },
   render() {
     const box = document.getElementById('fil-list');
@@ -11918,6 +12149,211 @@ const Filaments = {
         </div>`).join('')}`).join('')
       : `<p class="hint" style="margin:8px 0;">${this._filter === 'owned' ? 'No spools ticked yet — switch to All and tick what you have.' : 'Nothing matches.'}</p>`;
     this._count();
+  },
+};
+
+// ═══════════════════════════════════════════════
+//  BENCH  (?bench — golden tiles for the colour pipeline)
+// ═══════════════════════════════════════════════
+//
+// A fixed set of tiles run through colour classification only (no mesh), each twice:
+//   Repeat   — both runs must give identical bands, bit for bit (determinism)
+//   Bands    — share of the surface that changed band against the saved baseline
+//   Palette  — mean ΔE of the band tints against the baseline
+// plus the seam check: two adjacent Rainier quads, free and under a temporary project, scored
+// as the share of the shared edge where both chose the same band (target ≥ 95 %).
+// Each tile runs with its own source and colour count at 256 samples, water detection off
+// (Overpass is network-variable); every other colour setting is yours, and the baseline
+// remembers them so a settings change isn't mistaken for a code change.
+// The bench restores your settings, selection and open project when it finishes.
+
+const Bench = {
+  KEY: 'terraprint-bench-v1',
+  KEY_TILES: 'terraprint-bench-tiles-v1',
+  RES: 256,
+  TILES: [
+    { id: 'rainier',  name: 'Mount Rainier West',  s: 46.75,  w: -121.875, n: 46.875, e: -121.75,  source: 'satellite', count: 8, note: 'snow, rock, forest' },
+    { id: 'diamond',  name: 'Diamond Lake',        s: 43.125, w: -122.25,  n: 43.25,  e: -122.125, source: 'satellite', count: 8, note: 'your reference print' },
+    { id: 'hood',     name: 'Mount Hood',          s: 45.3125, w: -121.75, n: 45.4375, e: -121.625, source: 'hybrid',   count: 8, note: 'hybrid snow arbitration' },
+    { id: 'crater',   name: 'Crater Lake East',    s: 42.875, w: -122.1875, n: 43.0,  e: -122.0625, source: 'landcover', count: 8, note: 'land cover, big water' },
+    { id: 'canyon',   name: 'Grand Canyon',        s: 36.0,   w: -112.25,  n: 36.125, e: -112.125, source: 'satellite', count: 8, note: 'arid, banded rock' },
+    { id: 'palouse',  name: 'Palouse farmland',    s: 46.875, w: -117.25,  n: 47.0,   e: -117.125, source: 'satellite', count: 4, note: 'flat, low contrast' },
+  ],
+  SEAM: { a: { s: 46.75, w: -121.875, n: 46.875, e: -121.75 }, b: { s: 46.75, w: -121.75, n: 46.875, e: -121.625 } },
+  results: {},
+  _running: false,
+  _ctrl: null,
+
+  _load(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } },
+  baseline() { return this._load(this.KEY, null); },
+  custom() { return this._load(this.KEY_TILES, []); },
+  all() { return this.TILES.concat(this.custom()); },
+  _bounds(t) { return L.latLngBounds([t.s, t.w], [t.n, t.e]); },
+  _hash(a) { let h = 2166136261; for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); },
+  _settingsHash() {
+    // Only the settings that steer classification: the bench sets source, count and resolution
+    // per tile, band colours are outputs (rewritten by every generate), and the filament,
+    // geometry and print controls don't touch the bands.
+    try {
+      const c = Project._snapshot();
+      for (const k of Object.keys(c)) if (/^(color-source|adv-source|adv-count|mesh-res|water-detect|adv-color-|snap-|print-size|vert-exag|base-height|sat-depth|color-overlap|sat-base-color)/.test(k)) delete c[k];
+      return this._hash(new TextEncoder().encode(JSON.stringify(c)));
+    }
+    catch (e) { return ''; }
+  },
+  _lab(hex) { return rgbToLab(new Uint8Array([1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16))), 1); },
+
+  _mode(source, count) {
+    const wd = document.getElementById('water-detect'); if (wd) wd.checked = false;
+    const mr = document.getElementById('mesh-res'); if (mr) mr.value = String(this.RES);
+    const cs = document.getElementById('color-source'); if (cs) cs.value = source;
+    Advanced.setTopSource(source);
+    Tray.setCount(String(count));
+  },
+  async _bands(b, signal) {
+    const r = await UI._buildMeshForBounds(b, this.RES, null, signal, { colorOnly: true });
+    return r && r.colorOnly ? r.colorOnly : null;
+  },
+  _shares(pb, n) {
+    const c = new Float64Array(n); for (let i = 0; i < pb.length; i++) if (pb[i] < n) c[pb[i]]++;
+    return Array.from(c, v => v / (pb.length || 1));
+  },
+  _edgeAgree(A, B) {
+    const R = this.RES; let same = 0;
+    for (let y = 0; y < R; y++) if (A[y * R + R - 1] === B[y * R]) same++;
+    return same / R;
+  },
+
+  async runAll() {
+    if (this._running) return;
+    this._running = true; this._ctrl = new AbortController();
+    const signal = this._ctrl.signal;
+    const saved = {
+      blob: localStorage.getItem(Settings.KEY), bounds: State.selectedBounds,
+      project: Project.active ? Project.active.id : '', source: document.getElementById('color-source')?.value,
+      count: document.getElementById('adv-count')?.value, lockedList: JSON.stringify(Project._list),
+    };
+    if (Project.active) Project.activate('', { quiet: true });
+    this.results = { settings: this._settingsHash(), at: Date.now() };
+    this.render();
+    try {
+      for (const t of this.all()) {
+        this._status(t.id, 'running…');
+        this._mode(t.source, t.count);
+        const t0 = performance.now();
+        const b = this._bounds(t);
+        const p1 = await this._bands(b, signal);
+        const tints = (State.colorCapture && State.colorCapture.tints) ? State.colorCapture.tints.map(c => c.hex || c) : [];
+        const p2 = await this._bands(b, signal);
+        const n = getBandConfigRaw().colors.length;
+        this.results[t.id] = {
+          hash: this._hash(p1), repeat: this._hash(p1) === this._hash(p2),
+          shares: this._shares(p1, n), tints, ms: performance.now() - t0,
+        };
+        this.render();
+      }
+      // Seam, free then under a temporary project.
+      this._status('seam', 'running…');
+      this._mode('satellite', 8);
+      const A = this._bounds(this.SEAM.a), B = this._bounds(this.SEAM.b);
+      const freeA = await this._bands(A, signal), freeB = await this._bands(B, signal);
+      State.selectedBounds = A;
+      const rec = await Project.create('Bench seam (temporary)', 'neighbours');
+      let projAgree = null;
+      if (rec) {
+        const pa = await Project.marginBands(A, this.RES, signal), pb = await Project.marginBands(B, this.RES, signal);
+        projAgree = pa && pb ? this._edgeAgree(pa, pb) : null;
+      }
+      this.results.seam = { free: this._edgeAgree(freeA, freeB), project: projAgree };
+    } catch (e) {
+      if (!(e && e.name === 'AbortError')) { console.error(e); toast('Bench stopped: ' + (e.message || e), 6000); }
+    } finally {
+      hideLoading();
+      // Put everything back: projects (drops the temporary one), settings, mode, selection.
+      try { Project._list = JSON.parse(saved.lockedList); Project._save(); } catch (e) {}
+      if (saved.blob != null) localStorage.setItem(Settings.KEY, saved.blob);
+      Settings.restore();
+      if (saved.source) { document.getElementById('color-source').value = saved.source; Advanced.setTopSource(saved.source); }
+      if (saved.count) Tray.setCount(saved.count);
+      Project.activate(saved.project, { quiet: true });
+      State.selectedBounds = saved.bounds;
+      this._running = false; this._ctrl = null;
+      this.render();
+    }
+  },
+  stop() { if (this._ctrl) this._ctrl.abort(); },
+  saveBaseline() {
+    const r = this.results;
+    if (!r || !r.at) { toast('Run the bench first.'); return; }
+    localStorage.setItem(this.KEY, JSON.stringify(r));
+    toast('Baseline saved — later runs compare against this one.');
+    this.render();
+  },
+  addCurrent() {
+    const b = State.selectedBounds;
+    if (!b) { toast('Pick an area on the map first.'); return; }
+    const q = Quads.active();
+    const name = prompt('Name this golden tile', q ? q.name : 'My tile');
+    if (!name) return;
+    const list = this.custom();
+    list.push({ id: 'c' + Date.now().toString(36), name, s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast(),
+      source: document.getElementById('color-source')?.value || 'satellite', count: parseInt(document.getElementById('adv-count')?.value) || 8, note: 'added by you', custom: true });
+    localStorage.setItem(this.KEY_TILES, JSON.stringify(list));
+    this.render();
+  },
+  removeCustom(id) {
+    localStorage.setItem(this.KEY_TILES, JSON.stringify(this.custom().filter(t => t.id !== id)));
+    this.render();
+  },
+
+  open() { this.render(); document.getElementById('bench-modal').classList.add('open'); },
+  close() { this.stop(); document.getElementById('bench-modal').classList.remove('open'); },
+  _status(id, txt) { const el = document.getElementById('bench-st-' + id); if (el) el.textContent = txt; },
+  render() {
+    const box = document.getElementById('bench-rows');
+    if (!box) return;
+    const esc = s => Poster._esc(String(s));
+    const base = this.baseline(), R = this.results || {};
+    const pct = v => (v * 100).toFixed(1) + ' %';
+    const rows = this.all().map(t => {
+      const r = R[t.id], b = base && base[t.id];
+      let rep = '—', bands = '—', pal = '—', time = '', sw = '';
+      if (r) {
+        rep = r.repeat ? '<span class="bn-ok">same</span>' : '<span class="bn-bad">different</span>';
+        if (b) {
+          const shift = b.shares.length === r.shares.length ? r.shares.reduce((s, v, i) => s + Math.abs(v - b.shares[i]), 0) / 2 : null;
+          bands = shift == null ? '<span class="bn-warn">count changed</span>' : `<span class="${shift > 0.02 ? 'bn-warn' : 'bn-ok'}">${r.hash === b.hash ? 'identical' : pct(shift)}</span>`;
+          if (b.tints.length && b.tints.length === r.tints.length) {
+            const de = r.tints.reduce((s, h, i) => { const x = this._lab(h), y = this._lab(b.tints[i]); return s + Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); }, 0) / r.tints.length;
+            pal = `<span class="${de > 2 ? 'bn-warn' : 'bn-ok'}">${de.toFixed(1)}</span>`;
+          }
+        } else { bands = 'no baseline'; }
+        time = (r.ms / 1000).toFixed(1) + ' s';
+        sw = r.tints.map(h => `<i style="background:${esc(h)}"></i>`).join('');
+      }
+      return `<tr>
+        <td><div class="bn-name">${esc(t.name)}</div><div class="bn-sub">${esc(t.source)} · ${t.count} · ${esc(t.note || '')}${t.custom ? ` · <button class="bn-link" onclick="Bench.removeCustom('${t.id}')">remove</button>` : ''}</div></td>
+        <td class="bn-sw">${sw}</td>
+        <td id="bench-st-${t.id}">${rep}</td><td>${bands}</td><td>${pal}</td><td class="bn-t">${time}</td></tr>`;
+    }).join('');
+    const sm = R.seam;
+    const seam = `<tr class="bn-seam">
+      <td><div class="bn-name">Seam: Rainier West | East</div><div class="bn-sub">same band along the shared edge · target ≥ 95 % under a project</div></td>
+      <td></td>
+      <td id="bench-st-seam" colspan="2">${sm ? `free ${pct(sm.free)}` : '—'}</td>
+      <td colspan="2">${sm && sm.project != null ? `<span class="${sm.project >= 0.95 ? 'bn-ok' : 'bn-bad'}">project ${pct(sm.project)}</span>` : '—'}</td></tr>`;
+    box.innerHTML = rows + seam;
+    const meta = document.getElementById('bench-meta');
+    if (meta) {
+      const parts = [];
+      parts.push(base ? `Baseline from ${new Date(base.at).toLocaleString()}` : 'No baseline yet — run, then save one.');
+      if (base && R.settings && base.settings && R.settings !== base.settings) parts.push('<span class="bn-warn">your colour settings differ from the baseline’s</span>');
+      meta.innerHTML = parts.join(' · ');
+    }
+    const run = document.getElementById('bench-run');
+    if (run) { run.textContent = this._running ? 'Stop' : 'Run all'; run.onclick = () => this._running ? this.stop() : this.runAll(); }
+    const sv = document.getElementById('bench-save');
+    if (sv) sv.disabled = this._running || !R.at;
   },
 };
 
@@ -13048,6 +13484,7 @@ function initApp() {
   Settings.attach();
   Filaments._count();
   Project.init();        // after restore: an open project re-applies and locks its settings
+  if (new URLSearchParams(location.search).has('bench')) setTimeout(() => Bench.open(), 400);
   Inspector.init();
   Workspace.init();
 
