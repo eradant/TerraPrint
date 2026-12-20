@@ -4414,10 +4414,15 @@ const WaterDetection = {
     const s = bounds.getSouth(), w = bounds.getWest();
     const n = bounds.getNorth(), e = bounds.getEast();
 
-    // Query all natural=water features (lakes, ponds, rivers, reservoirs, etc.)
+    // Water areas (lakes, ponds, reservoirs, river areas) plus river and canal centrelines.
+    // Most rivers in OSM are a centreline only (≈2.0 M river ways against ≈0.54 M river
+    // areas), so without the lines they only appeared where land cover happened to see them.
+    // Streams are left out: they are mostly a few metres wide, and drawing every one at a
+    // printable width would turn each creek into a river.
     const query = `[out:json][timeout:30];(
       way["natural"="water"](${s},${w},${n},${e});
       relation["natural"="water"](${s},${w},${n},${e});
+      way["waterway"~"^(river|canal)$"](${s},${w},${n},${e});
     );out geom;`;
 
     // Mirror-fallback client (see Boundaries._overpass): a busy canonical instance used to
@@ -4446,37 +4451,78 @@ const WaterDetection = {
     const lngToX = lng => (lng - w) / (e - w) * resolution;
     const latToY = lat => (n - lat) / (n - s) * resolution;
 
-    const drawPoly = (ctx, geom) => {
-      if (!geom || geom.length < 3) return;
-      ctx.beginPath();
+    const tracePath = (ctx, geom, close) => {
       geom.forEach((p, i) => {
         const px = lngToX(p.lon), py = latToY(p.lat);
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
-      ctx.closePath();
+      if (close) ctx.closePath();
+    };
+    const drawPoly = (ctx, geom) => {
+      if (!geom || geom.length < 3) return;
+      ctx.beginPath();
+      tracePath(ctx, geom, true);
       ctx.fill();
+    };
+
+    // Centreline width. A tagged width wins; otherwise a typical width for the class. Either
+    // way never thinner than 1.5 samples, or than ~0.8 mm on the print — the narrowest water a
+    // 0.4 mm nozzle lays down reliably — so a river stays one continuous line, not dashes.
+    const midLat = (s + n) / 2 * Math.PI / 180;
+    const geoWm = (e - w) * Math.cos(midLat) * 111320, geoHm = (n - s) * 111320;
+    const mPerPx = geoWm / resolution;
+    const printMm = parseFloat(document.getElementById('print-size')?.value) || 150;
+    const minM = 0.8 / (printMm / Math.max(geoWm, geoHm));
+    const widthPx = tags => {
+      const t = parseFloat(String(tags.width || '').replace(',', '.'));
+      const m = isFinite(t) && t > 0 && t < 5000 ? t : (tags.waterway === 'canal' ? 10 : 15);
+      return Math.max(1.5, Math.max(m, minM) / mPerPx);
     };
 
     const elements = data.elements || [];
     showLoading(`Rasterizing ${elements.length} water features…`);
 
+    let dropped = 0;
     for (const el of elements) {
-      if (el.tags?.natural !== 'water') continue;
-      const ctx = this.FLOWING.has(el.tags.water) ? flowCtx : stillCtx;
+      const tags = el.tags || {};
+      // River and canal centrelines (terrain-following). Skip culverts and tunnels, which run
+      // under the ground, and seasonal channels, which are dry ground most of the year.
+      if (el.type === 'way' && tags.waterway && tags.natural !== 'water') {
+        if (tags.tunnel && tags.tunnel !== 'no') continue;
+        if (tags.intermittent === 'yes' || tags.seasonal === 'yes') continue;
+        if (!el.geometry || el.geometry.length < 2) continue;
+        flowCtx.save();
+        flowCtx.strokeStyle = 'white';
+        flowCtx.lineWidth = widthPx(tags);
+        flowCtx.lineCap = 'round'; flowCtx.lineJoin = 'round';
+        flowCtx.beginPath();
+        tracePath(flowCtx, el.geometry, false);
+        flowCtx.stroke();
+        flowCtx.restore();
+        continue;
+      }
+      if (tags.natural !== 'water') continue;
+      const ctx = this.FLOWING.has(tags.water) ? flowCtx : stillCtx;
       if (el.type === 'way') {
         drawPoly(ctx, el.geometry);
       } else if (el.type === 'relation') {
-        const outers = (el.members || []).filter(m => m.role === 'outer' && m.geometry);
-        const inners = (el.members || []).filter(m => m.role === 'inner' && m.geometry);
-        for (const m of outers) drawPoly(ctx, m.geometry);
-        if (inners.length) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'destination-out';
-          for (const m of inners) drawPoly(ctx, m.geometry);
-          ctx.restore();
-        }
+        // A multipolygon's rings are usually split across many member ways (a river's banks
+        // can be dozens). Filling each member alone closed it with a straight chord, which
+        // painted wide false bands across the map. Join the members into rings first, then
+        // fill outers and inners as one even-odd path, so an inner ring only cuts its own
+        // polygon rather than erasing other water drawn on the same canvas.
+        const mem = el.members || [];
+        const outer = this._rings(mem.filter(m => m.role !== 'inner' && m.geometry));
+        const inner = this._rings(mem.filter(m => m.role === 'inner' && m.geometry));
+        dropped += outer.dropped + inner.dropped;
+        if (!outer.rings.length) continue;
+        ctx.beginPath();
+        for (const r of outer.rings) tracePath(ctx, r, true);
+        for (const r of inner.rings) tracePath(ctx, r, true);
+        ctx.fill('evenodd');
       }
     }
+    if (dropped) console.warn(`Water: ${dropped} unclosed multipolygon ring(s) skipped`);
 
     const sd = stillCtx.getImageData(0, 0, resolution, resolution).data;
     const fd = flowCtx.getImageData(0, 0, resolution, resolution).data;
@@ -4488,6 +4534,36 @@ const WaterDetection = {
       if (still)         flattenMask[i] = 1;
     }
     return { lakeMask, flattenMask };
+  },
+
+  // Chain multipolygon member ways into closed rings by shared end points (members may run
+  // either way). A ring that cannot close (incomplete data) is skipped and counted rather than
+  // closed with a chord.
+  _rings(members) {
+    const key = p => p.lat.toFixed(7) + ',' + p.lon.toFixed(7);
+    const open = members.map(m => m.geometry.filter(Boolean)).filter(g => g.length >= 2);
+    const byEnd = new Map();
+    const addEnd = (k, g) => { if (!byEnd.has(k)) byEnd.set(k, new Set()); byEnd.get(k).add(g); };
+    for (const g of open) { addEnd(key(g[0]), g); addEnd(key(g[g.length - 1]), g); }
+    const used = new Set(), rings = [];
+    let dropped = 0;
+    for (const start of open) {
+      if (used.has(start)) continue;
+      used.add(start);
+      let ring = start.slice();
+      for (let guard = 0; guard < open.length && key(ring[0]) !== key(ring[ring.length - 1]); guard++) {
+        const end = key(ring[ring.length - 1]);
+        let next = null;
+        for (const g of byEnd.get(end) || []) if (!used.has(g)) { next = g; break; }
+        if (!next) break;
+        used.add(next);
+        const seg = key(next[0]) === end ? next : next.slice().reverse();
+        for (let k = 1; k < seg.length; k++) ring.push(seg[k]);
+      }
+      if (ring.length >= 4 && key(ring[0]) === key(ring[ring.length - 1])) rings.push(ring);
+      else dropped++;
+    }
+    return { rings, dropped };
   },
 
   // Flatten each connected still-water body (lakes/ponds/reservoirs) to a single
@@ -6049,10 +6125,13 @@ const MeshGen = {
       return Math.sqrt(dEdx*dEdx + dEdy*dEdy);
     };
 
-    // Still-water seed = OSM lakes ∪ imagery (land-cover Water class). Either source
-    // marks water; both are held to the same gentle-slope gate below so water the
-    // imagery sees is always represented, without painting hillside shadows blue.
-    const stillSeed = i => (lakeMask && lakeMask[i]) || (lcWaterMask && lcWaterMask[i]);
+    // Still-water seed = OSM water ∪ imagery (land-cover Water class). Mapped water is taken
+    // as drawn; only the imagery is held to the gentle-slope gate below, which keeps hillside
+    // shadows from reading as water. (Mapped water used to be gated too, because unjoined
+    // multipolygon members were filled as wide chords across hillsides; with the rings joined
+    // the outlines are right, and gating them cut narrow rivers in valleys into dashes.)
+    const mappedWater = i => !!(lakeMask && lakeMask[i]);
+    const stillSeed = i => mappedWater(i) || !!(lcWaterMask && lcWaterMask[i]);
 
     // Sea level, with a tolerance. Terrarium codes open ocean as EXACTLY 0, but its
     // tile pyramid is resampled, so coastal and shallow-shelf pixels dither around 0
@@ -6065,7 +6144,10 @@ const MeshGen = {
     // small epsilon — far below the DEM's own vertical accuracy, and genuine land
     // under half a metre MSL is tidal flat that reads better as water anyway.
     const SEA_EPS_M = 0.5;
-    const atSeaLevel = i => origData[i] <= SEA_EPS_M;
+    // A project datum above sea level lifts ocean up to the datum before this runs (see
+    // _buildMeshForBounds), so the ocean is recorded beforehand in elevData.seaMask.
+    const seaMask = elevData.seaMask || null;
+    const atSeaLevel = i => origData[i] <= SEA_EPS_M || !!(seaMask && seaMask[i]);
 
     // Note this stays a bare threshold rather than a flood fill from the selection
     // edge. A fill would be the principled way to tell ocean from an inland basin
@@ -6077,8 +6159,8 @@ const MeshGen = {
     let hasWater = false;
     for (let i = 0; i < w * h; i++) {
       if (!useWaterDetect) continue;
-      if (atSeaLevel(i)) {
-        waterMask[i] = 1; // ocean — flat at sea level, always water
+      if (atSeaLevel(i) || mappedWater(i)) {
+        waterMask[i] = 1; // ocean (flat at sea level) or mapped water — always water
       } else if (stillSeed(i)) {
         // Lake/river: keep only where terrain is gentle enough to hold water.
         const col = i % w, row = (i / w) | 0;
@@ -7968,9 +8050,14 @@ const ThreeMFExport = {
     });
 
     const bandSpecs = [
-      { // 0 Water — thin slab from the banded base up to the surface
-        active: (a,b,c,d) => isWater(a) && isWater(b) && isWater(c) && isWater(d),
-        floor:  gi => Math.max(0, tz(gi) - waterDepth),
+      { // 0 Water — fills the groove land leaves at water vertices (fillTop), so the two
+        // meet flush. Land is lowered at every water vertex, but water used to need all four
+        // corners of a quad, so narrow rivers and every shoreline printed as an empty
+        // land-coloured groove. Now any quad touching water gets water; at its land corners
+        // the slab is a hair thick and tucks under the land surface (an overlap the slicer
+        // unions), which keeps the solid free of zero-height walls.
+        active: (a,b,c,d) => isWater(a) || isWater(b) || isWater(c) || isWater(d),
+        floor:  gi => isWater(gi) ? Math.max(0, tz(gi) - waterDepth) : Math.max(0, tz(gi) - 0.08),
         ceil:   gi => tz(gi),
       },
     ];
@@ -11635,7 +11722,18 @@ const UI = {
     State.projectBelow = null;
     if (tileScale && tileScale.clampMin != null) {
       const d = elevationData.data, m = tileScale.clampMin; let below = 0, depth = 0;
-      for (let i = 0; i < d.length; i++) if (d[i] < m) { below++; depth = Math.max(depth, m - d[i]); d[i] = m; }
+      // Ocean under a datum above sea level would otherwise rise to the datum and stop
+      // reading as sea; remember it first (MeshGen's atSeaLevel reads this) and keep it out of
+      // the drift count, which is about land the project's base can't reach.
+      if (m > 0.5) {
+        const sea = new Uint8Array(d.length); let anySea = false;
+        for (let i = 0; i < d.length; i++) if (d[i] <= 0.5) { sea[i] = 1; anySea = true; }
+        if (anySea) elevationData.seaMask = sea;
+      }
+      for (let i = 0; i < d.length; i++) if (d[i] < m) {
+        if (!(elevationData.seaMask && elevationData.seaMask[i])) { below++; depth = Math.max(depth, m - d[i]); }
+        d[i] = m;
+      }
       State.projectBelow = { share: below / d.length, depth };
     }
     State.engraveBoundaries = engrave;
