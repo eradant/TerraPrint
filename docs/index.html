@@ -2444,6 +2444,13 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       <div class="input-group vig-range"><label for="poster-vig-tone">Map tone <span class="hint" id="poster-vig-tone-v"></span></label>
         <input type="range" id="poster-vig-tone" min="20" max="100" step="1" value="100" oninput="Poster.bloomChanged()"></div>
       <div class="input-group" style="display:flex;align-items:center;gap:8px;">
+        <label for="poster-vig-colour" style="margin:0;">Colour</label>
+        <select id="poster-vig-colour" onchange="Poster.refresh()" style="flex:1 1 auto;">
+          <option value="line" selected>Line work</option>
+          <option value="full">Full colour (model palette)</option>
+        </select>
+      </div>
+      <div class="input-group" style="display:flex;align-items:center;gap:8px;">
         <label for="poster-vig-shape" style="margin:0;">Bloom shape</label>
         <select id="poster-vig-shape" onchange="Poster.bloomChanged()" style="flex:1 1 auto;">
           <option value="outline" selected>Follows the tile</option>
@@ -2508,7 +2515,13 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
     </div>
     <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-top:5px;">
       <input type="checkbox" id="poster-north-on" checked style="width:15px;height:15px;" onchange="Poster.refresh()">
-      <label for="poster-north-on" style="margin:0;cursor:pointer;">North arrow</label>
+      <label for="poster-north-on" style="margin:0;cursor:pointer;">North mark</label>
+      <select id="poster-north-style" onchange="Poster.refresh()" style="flex:1 1 auto;margin-left:4px;" aria-label="North mark style">
+        <option value="needle" selected>Needle</option>
+        <option value="star">Star</option>
+        <option value="arrow">Arrow</option>
+        <option value="rose">Rose</option>
+      </select>
     </div>
     <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-top:5px;">
       <input type="checkbox" id="poster-credit-on" checked style="width:15px;height:15px;" onchange="Poster.refresh()">
@@ -8824,7 +8837,6 @@ const Poster = {
       this._cornerTicks(lay, t),
       this._aperture(lay, t),
       this._seams(lay, t),
-      this._apCoords(lay, t),
       this._cropMarks(lay, t),
       this._captions(lay),
       this._northArrow(lay, t),
@@ -8889,6 +8901,29 @@ const Poster = {
     put('poster-vig-reach-v', b.reach >= 160 ? 'to the edge' : mm(b.reach)); put('poster-vig-tone-v', `${Math.round(b.tone)}%`);
   },
 
+  _vigColour() { return document.getElementById('poster-vig-colour')?.value || 'line'; },
+
+  // Full-colour wash: each cell takes the model's own band colour for its elevation (the live
+  // palette and thresholds, so the surroundings continue the printed tile), softened a little
+  // toward paper and multiplied by the same hillshade as the line-work wash. Cached per palette.
+  _colourWash(d) {
+    const cfg = getBandConfig(), key = JSON.stringify([cfg.colors.map(c => c.hex), cfg.thresholds]);
+    if (d.colour[key]) return d.colour[key];
+    const rgb = cfg.colors.map(c => [1, 3, 5].map(k => parseInt(c.hex.slice(k, k + 2), 16)));
+    const th = cfg.thresholds, cv = document.createElement('canvas'); cv.width = d.W; cv.height = d.H;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(d.W, d.H);
+    for (let k = 0; k < d.W * d.H; k++) {
+      const e = d.G[k];
+      let b = 1; for (const v of th) if (e >= v) b++;
+      if (e <= 0) b = 0;                                         // sea level and below reads as water
+      const c = rgb[Math.min(b, rgb.length - 1)], sh = 0.55 + 0.5 * Math.min(1.1, d.shade[k] / 0.82);
+      for (let q = 0; q < 3; q++) img.data[k * 4 + q] = Math.max(0, Math.min(255, (c[q] * 0.85 + 255 * 0.15) * sh));
+      img.data[k * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return (d.colour[key] = cv.toDataURL('image/jpeg', 0.9));
+  },
+
   _vigStatus(txt) { const el = document.getElementById('poster-vig-status'); if (el) el.textContent = txt || ''; },
 
   // The field rectangle in lat/lon, using the same linear lon/lat → aperture mapping as _apPath.
@@ -8922,7 +8957,7 @@ const Poster = {
               : `<g filter="url(#vig-f2)"><path d="${shapeD}" fill="#fff" stroke="#fff" stroke-width="${n(2 * (b.clear + b.reach))}" stroke-linejoin="round"/></g>`)
       + `<g filter="url(#vig-f1)"><path d="${shapeD}" fill="#000" stroke="#000" stroke-width="${n(Math.max(0.01, 2 * b.clear))}" stroke-linejoin="round"/></g></mask>`;
     return `<g id="vignette"><defs>${mask}</defs><g clip-path="url(#vig-clip)"><g mask="url(#vig-mask)" opacity="${n(b.tone / 100)}">`
-      + `<image href="${d.wash}" x="${n(ox)}" y="${n(oy)}" width="${n(f.w)}" height="${n(f.h)}" preserveAspectRatio="none"/>`
+      + `<image href="${this._vigColour() === 'full' ? this._colourWash(d) : d.wash}" x="${n(ox)}" y="${n(oy)}" width="${n(f.w)}" height="${n(f.h)}" preserveAspectRatio="none"/>`
       + `<g transform="translate(${n(ox)} ${n(oy)})" fill="none" stroke-linecap="round" stroke-linejoin="round">`
       + `<path d="${d.minor}" stroke="${t.inkSoft}" stroke-width="0.09"/>`
       + `<path d="${d.index}" stroke="${t.inkSoft}" stroke-width="0.24"/>`
@@ -8959,7 +8994,7 @@ const Poster = {
     const at = (i, j) => G[Math.min(H - 1, Math.max(0, j)) * W + Math.min(W - 1, Math.max(0, i))];
     // Hillshade (NW key light plus two fills) → a shadow-only wash that prints on any ground colour.
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), shadeArr = new Float32Array(W * H);
     const Ls = [[315, 45, 0.7], [270, 55, 0.15], [0, 60, 0.15]].map(([az, alt, w]) => { const a = az * Math.PI / 180, b = alt * Math.PI / 180; return [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b), w]; });
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const dx = ((at(i + 1, j - 1) + 2 * at(i + 1, j) + at(i + 1, j + 1)) - (at(i - 1, j - 1) + 2 * at(i - 1, j) + at(i - 1, j + 1))) / (8 * cellX) * 1.6;
@@ -8968,6 +9003,7 @@ const Poster = {
       for (const [lx, ly, lz, w] of Ls) sh += w * Math.max(0, (-dx * lx + dy * ly + lz) / nl);
       const k = (j * W + i) * 4, dark = Math.max(0, Math.min(1, 1 - sh / 0.82));
       img.data[k] = img.data[k + 1] = img.data[k + 2] = 20; img.data[k + 3] = Math.round(dark * 0.22 * 255);
+      shadeArr[j * W + i] = sh;
     }
     ctx.putImageData(img, 0, 0);
     const wash = cv.toDataURL('image/png');
@@ -9012,7 +9048,7 @@ const Poster = {
       tiers[tier].push('M' + p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L'));
     }
     const streams = [[0.14, tiers[0].join('')], [0.22, tiers[1].join('')], [0.36, tiers[2].join('')]].filter(([, d]) => d);
-    return { wash, minor, index, streams, step, unit: imperial ? 'ft' : 'm' };
+    return { wash, minor, index, streams, step, unit: imperial ? 'ft' : 'm', G, W, H, shade: shadeArr, colour: {} };
   },
 
   // Marching squares at one level → joined polyline path data, in field mm.
@@ -9175,12 +9211,10 @@ const Poster = {
         const cap = tg
           ? `APERTURE ${mesh.meshW.toFixed(1)} × ${mesh.meshH.toFixed(1)} MM · ${tg.cols}×${tg.rows} PIECES`
           : `APERTURE ${mesh.meshW.toFixed(1)} × ${mesh.meshH.toFixed(1)} MM`;
-        s += multi
-          ? this._txt(ap.x - g, ap.y - g - 1.2,
+        // A single tile's size is in the band's facts table, so only multi-tile sheets label it here.
+        if (multi) s += this._txt(ap.x - g, ap.y - g - 1.2,
               `${mesh.meshW.toFixed(0)} × ${mesh.meshH.toFixed(0)} MM`,
-              { cls: 'p-label', size: 2.1, fill: t.inkSoft })
-          : this._txt(ap.x - g, ap.y + ap.h + g + 8.2, cap,
-              { cls: 'p-label', size: 2.4, fill: t.inkSoft });
+              { cls: 'p-label', size: 2.1, fill: t.inkSoft });
       }
     }
     return s + `</g>`;
@@ -9216,17 +9250,47 @@ const Poster = {
     return s;
   },
 
+  // Field-corner north mark: only when the band can't carry it (scale off, or a multi-tile sheet).
   _northArrow(lay, t) {
     if (!this._on('poster-north-on')) return '';
+    if (lay.aps.length === 1 && this._on('poster-scale-on')) return '';
     const { field } = lay;
-    const x = field.x + field.w - 14, y = field.y + 14, h = 11, w = 3.6;
-    // A slim filled needle with an open tail — pure path, so it never depends on a font.
-    const d = `M ${this._n(x)} ${this._n(y)} L ${this._n(x + w)} ${this._n(y + h)} `
-            + `L ${this._n(x)} ${this._n(y + h * 0.72)} L ${this._n(x - w)} ${this._n(y + h)} Z`;
-    return `<g id="north">`
-      + `<path d="${d}" fill="${t.ink}"/>`
-      + this._txt(x, y + h + 4.4, 'N', { cls: 'p-label', size: 3.2, fill: t.ink, anchor: 'middle' })
-      + `</g>`;
+    return `<g id="north">${this._northMark(field.x + field.w - 14, field.y + 10, 16, t)}</g>`;
+  },
+
+  // A north mark centred on x, occupying y … y+h, in one of four styles. Pure paths plus one "N".
+  _northMark(x, y, h, t, style) {
+    style = style || document.getElementById('poster-north-style')?.value || 'needle';
+    const n = this._n.bind(this), ink = t.ink, fs = h * 0.2;
+    const N = (yy) => this._txt(x, yy, 'N', { cls: 'p-label', size: fs, fill: ink, anchor: 'middle' });
+    const top = y + fs * 1.15, bot = y + h, L = bot - top;
+    if (style === 'star') {
+      // USGS true-north form: a five-point star on a hairline staff.
+      const R = L * 0.13, r = R * 0.42, cy = top + R;
+      let d = '';
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r : R; d += (k ? 'L' : 'M') + n(x + Math.cos(a) * rr) + ' ' + n(cy + Math.sin(a) * rr); }
+      return N(y + fs) + `<path d="${d}Z" fill="${ink}"/>` + this._line(x, cy + r, x, bot, ink, 0.22);
+    }
+    if (style === 'arrow') {
+      // A plain arrow: hairline shaft, solid head.
+      const hw = L * 0.13, hh = L * 0.3;
+      return N(y + fs) + `<path d="M ${n(x)} ${n(top)} L ${n(x + hw)} ${n(top + hh)} L ${n(x)} ${n(top + hh * 0.78)} L ${n(x - hw)} ${n(top + hh)} Z" fill="${ink}"/>`
+        + this._line(x, top + hh * 0.78, x, bot, ink, 0.3);
+    }
+    if (style === 'rose') {
+      // Minimal four-point rose: long N–S points, short E–W, north half filled.
+      const cy = top + L / 2, R = L / 2, e = R * 0.42, w = R * 0.16;
+      const pt = (dx, dy, sx, sy) => `M ${n(x)} ${n(cy)} L ${n(x + sx)} ${n(cy + sy)} L ${n(x + dx)} ${n(cy + dy)} Z`;
+      return N(y + fs)
+        + `<path d="${pt(0, -R, -w, -w)}" fill="${ink}"/><path d="${pt(0, -R, w, -w)}" fill="none" stroke="${ink}" stroke-width="0.2"/>`
+        + `<path d="${pt(0, R, -w, w)} ${pt(0, R, w, w)}" fill="none" stroke="${ink}" stroke-width="0.2"/>`
+        + `<path d="${pt(e, 0, w, -w)} ${pt(e, 0, w, w)} ${pt(-e, 0, -w, -w)} ${pt(-e, 0, -w, w)}" fill="none" stroke="${ink}" stroke-width="0.2"/>`;
+    }
+    // needle (default): a split diamond, west half filled, east half open.
+    const w = L * 0.14, mid = top + L * 0.5;
+    return N(y + fs)
+      + `<path d="M ${n(x)} ${n(top)} L ${n(x - w)} ${n(mid)} L ${n(x)} ${n(bot)} Z" fill="${ink}"/>`
+      + `<path d="M ${n(x)} ${n(top)} L ${n(x + w)} ${n(mid)} L ${n(x)} ${n(bot)} Z" fill="none" stroke="${ink}" stroke-width="0.2"/>`;
   },
 
   // ─── graticule ──────────────────────────────────────────────────────────
@@ -9315,24 +9379,6 @@ const Poster = {
   // tile's registration data, so a blank field must not take them away.
   // On a multi-tile sheet there is no room for four corner readings per tile, and the caption
   // already states the centre — so corner coordinates are a single-tile flourish.
-  _apCoords(lay, t) {
-    if (lay.aps.length !== 1) return '';
-    const ap = lay.aps[0], b = ap.src.bounds;
-    if (!b) return '';
-    const fmt = (v, pos, neg) => `${Math.abs(v).toFixed(3)}°${v >= 0 ? pos : neg}`;
-    const gap = this.L.CROP_GAP + 1.5, sz = 2.4;
-    const NW = `${fmt(b.north, 'N', 'S')} ${fmt(b.west, 'E', 'W')}`;
-    const NE = `${fmt(b.north, 'N', 'S')} ${fmt(b.east, 'E', 'W')}`;
-    const SW = `${fmt(b.south, 'N', 'S')} ${fmt(b.west, 'E', 'W')}`;
-    const SE = `${fmt(b.south, 'N', 'S')} ${fmt(b.east, 'E', 'W')}`;
-    return `<g id="ap-coords">`
-      + this._txt(ap.x - gap, ap.y - gap, NW, { cls: 'p-data', size: sz, fill: t.inkSoft })
-      + this._txt(ap.x + ap.w + gap, ap.y - gap, NE, { cls: 'p-data', size: sz, fill: t.inkSoft, anchor: 'end' })
-      + this._txt(ap.x - gap, ap.y + ap.h + gap + 3.5, SW, { cls: 'p-data', size: sz, fill: t.inkSoft })
-      + this._txt(ap.x + ap.w + gap, ap.y + ap.h + gap + 3.5, SE, { cls: 'p-data', size: sz, fill: t.inkSoft, anchor: 'end' })
-      + `</g>`;
-  },
-
   // ─── captions ───────────────────────────────────────────────────────────
 
   // A slot's printed name. Its own title wins; otherwise the captured place name, then the
@@ -9503,7 +9549,7 @@ const Poster = {
         // exactly what shipped, and the golden diff holds it byte-identical.
         // Scale gets its own column; terrain + model facts (and a route, if any) share the next.
         if (this._on('poster-scale-on'))
-          makers.push({ id: 'scale', col: 0, mk: (x, y, w) => this._blkScale(x, y, w, t, m, S) });
+          makers.push({ id: 'scale', col: 0, mk: (x, y, w, H) => this._blkScale(x, y, w, t, m, S, H) });
         if (this._on('poster-stats-on'))
           makers.push({ id: 'facts', col: 1, mk: (x, y, w) => this._blkFacts(x, y, w, t, mesh, S) });
         if (this._on('poster-route-on') && State.gpxTrack)
@@ -9583,16 +9629,23 @@ const Poster = {
   // Checkered scale bars, one per unit system: three full segments plus a halved head segment
   // left of zero (the classic topographic form, measurable with a ruler). Each unit picks the
   // largest round step whose bar fits the column; the ratio sits above and the ground extent below.
-  _blkScale(x, y, w, t, m, S) {
+  _blkScale(x, y, w, t, m, S, targetH) {
     const u = this._units();
+    const north = this._on('poster-north-on'), nW = north ? 14 * S : 0;
+    const W0 = w; w = w - nW;
     const units = u === 'metric' ? ['km'] : u === 'imperial' ? ['mi'] : ['km', 'mi'];
     const U = { km: [1000, 'KILOMETRES', [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50]],
                 mi: [1609.344, 'MILES', [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50]] };
     const fs = 2.5 * S, barH = 1.6 * S, labW = 17 * S;
+    // Spread the bars to fill the column when its neighbour is taller: the slack is shared out
+    // evenly between the heading, each bar and the extent line instead of pooling underneath.
+    const natural = 3.7 * S + 1.2 * S + units.length * (fs * 1.05 + 0.9 * S + barH + 1.6 * S) + 2.4 * S * 1.53;
+    const gapX = targetH && targetH > natural ? (targetH - natural) / (units.length + 1) : 0;
     let out = '', cy = y;
     const head = this._stack(x, cy, w, [{ cls: 'p-label', size: 2.4 * S, fill: t.inkSoft, text: `SCALE  1 : ${m.ratioStr}` }]);
     out += head.svg; cy += head.h + 1.2 * S;
     for (const k of units) {
+      cy += gapX;
       const [mPer, label, ladder] = U[k];
       let step = ladder[0];
       for (const n of ladder) if (4 * n * mPer * m.mmPerM <= w - labW) step = n;
@@ -9612,8 +9665,12 @@ const Poster = {
     const extent = u === 'imperial' ? `${mi(m.realWm)} × ${mi(m.realHm)} mi`
                  : u === 'metric'   ? `${km(m.realWm)} × ${km(m.realHm)} km`
                  : `${km(m.realWm)} × ${km(m.realHm)} km · ${mi(m.realWm)} × ${mi(m.realHm)} mi`;
+    cy += gapX;
     const r = this._stack(x, cy, w, [{ cls: 'p-data', size: 2.4 * S, fill: t.inkSoft, text: `Covers ${extent}` }]);
-    return { svg: `<g id="scalebar">${out}${r.svg}</g>`, h: (cy + r.h) - y };
+    const h = (cy + r.h) - y;
+    // North mark at the column's right edge, as tall as the column allows.
+    const nm = north ? this._northMark(x + W0 - nW / 2, y + h * 0.08, Math.min(h * 0.9, 22 * S), t) : '';
+    return { svg: `<g id="scalebar">${out}${r.svg}${nm}</g>`, h };
   },
 
   // Terrain and model facts as one aligned table: small-caps labels left, values right.
@@ -9686,10 +9743,11 @@ const Poster = {
     }
 
     // Data columns, in the order _bandPlan balanced them into.
+    const colMax = Math.max(...p.cols.map(c => c.h), 0);
     p.cols.forEach((col, ci) => {
       let cy = top;
       for (const b of col.blocks) {
-        const r = b.mk(p.xs[ci + 1], cy, p.widths[ci + 1]);
+        const r = b.mk(p.xs[ci + 1], cy, p.widths[ci + 1], col.blocks.length === 1 ? colMax : undefined);
         s += r.svg;
         cy += r.h + G;
       }
