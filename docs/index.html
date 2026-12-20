@@ -1042,6 +1042,52 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 .dialog-foot { flex: none; padding: 13px 22px; display: flex; align-items: center; gap: 9px; }
 .dialog-foot .foot-note { flex: 1; font-size: 10.5px; color: var(--text-4); }
 
+/* Documentation view + hover tips. The docs read like a reference sheet: a contents column,
+   entries with a one-line summary, the detail, and a mono table of each control's default and
+   range (read live from the controls). */
+#docs-modal { z-index: 3100; }   /* opens from a tip inside another dialog, so it sits above them */
+.docs-dialog { width: min(900px, 94vw); height: min(780px, 88vh); max-height: none; position: relative; }
+#docs-q { width: 220px; flex: 0 0 220px; margin: 0; align-self: center; height: 30px; padding: 0 10px; font-size: 12px; background: var(--bg-well); }
+.docs-toc::-webkit-scrollbar, .docs-body::-webkit-scrollbar { width: 6px; }
+.docs-toc::-webkit-scrollbar-thumb, .docs-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+.docs-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px 1fr; }
+.docs-toc { overflow-y: auto; padding: 14px 10px 14px 22px; display: flex; flex-direction: column; gap: 1px; border-right: 1px solid var(--line-soft); }
+.docs-toc a { padding: 6px 8px; border-radius: var(--radius); font-size: 12px; color: var(--text-3); text-decoration: none; }
+.docs-toc a:hover { background: var(--bg-hover); color: var(--text); }
+.docs-toc a.on { color: var(--accent-bright); background: var(--accent-tint); }
+.docs-body { overflow-y: auto; padding: 6px 28px 40px 26px; scroll-padding-top: 12px; }
+.doc-sec { padding-top: 16px; }
+.doc-sec + .doc-sec { margin-top: 18px; border-top: 1px solid var(--line-soft); padding-top: 22px; }
+.doc-sec h3 { margin: 0; font: 600 11px var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.doc-intro { margin: 6px 0 4px; font-size: 12px; line-height: 1.55; color: var(--text-4); max-width: 62ch; }
+.doc-entry { padding: 14px 0 4px; max-width: 66ch; scroll-margin-top: 12px; }
+.doc-entry h4 { margin: 0 0 4px; font: 600 13px var(--font-body); color: var(--text); }
+.doc-entry p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.6; color: var(--text-3); }
+.doc-entry p.doc-s { color: var(--text-2); }
+.doc-entry.flash { animation: doc-flash 1.6s cubic-bezier(.2,.8,.2,1); }
+@keyframes doc-flash { 0%, 30% { background: var(--accent-tint); box-shadow: -10px 0 0 var(--accent-tint), 10px 0 0 var(--accent-tint); } 100% { background: transparent; box-shadow: none; } }
+.doc-ctrls { width: 100%; margin: 4px 0 8px; border-collapse: collapse; font-size: 11.5px; }
+.doc-ctrls th { text-align: left; font: 500 10px var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--text-4); padding: 0 12px 5px 0; border-bottom: 1px solid var(--line-soft); }
+.doc-ctrls td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line-soft); color: var(--text-2); vertical-align: top; }
+.doc-ctrls td.mono { font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.doc-ctrls td i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.doc-ctrls tr:last-child td { border-bottom: 0; }
+.doc-entry .doc-show { font: 500 11.5px var(--font-body); color: var(--accent-bright); text-decoration: none; }
+.doc-entry .doc-show:hover { text-decoration: underline; }
+.docs-empty { position: absolute; left: 0; right: 0; top: 160px; text-align: center; font-size: 12px; color: var(--text-4); }
+.doc-flash { animation: row-flash 1.6s cubic-bezier(.2,.8,.2,1); }
+@keyframes row-flash { 0%, 30% { background: var(--accent-tint); } 100% { background: transparent; } }
+#doc-tip { position: fixed; z-index: 4000; width: 280px; padding: 10px 12px 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
+#doc-tip[hidden] { display: none; }
+#doc-tip .dt-t { font: 600 12px var(--font-body); color: var(--text); margin-bottom: 3px; }
+#doc-tip .dt-s { font-size: 12px; line-height: 1.5; color: var(--text-3); }
+#doc-tip .dt-more { margin-top: 7px; padding: 0; background: none; border: 0; font: 500 11.5px var(--font-body); color: var(--accent-bright); cursor: pointer; }
+#doc-tip .dt-more:hover { text-decoration: underline; }
+[data-doc] { cursor: help; }
+input[data-doc], select[data-doc], button[data-doc] { cursor: auto; }
+input[type="range"][data-doc], input[type="checkbox"][data-doc], input[type="color"][data-doc], select[data-doc] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .doc-entry.flash, .doc-flash { animation: none; } }
+
 /* Project card + list. The card sits in the inspector; locked rows below it dim and say why. */
 .proj-row-top { padding: 2px 0 4px; }
 .proj-pick { display: flex; gap: 6px; min-width: 0; }
@@ -1488,6 +1534,7 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       <button type="button" data-view="split" class="active" onclick="Workspace.setView('split')">Split</button>
       <button type="button" data-view="model" onclick="Workspace.setView('model')">Model</button>
     </div>
+    <button class="btn btn-sm" onclick="Docs.open()" title="What every setting does">Docs</button>
     <button class="btn btn-sm btn-icon" onclick="Intro.show()" title="How it works" aria-label="How it works">?</button>
     <button class="btn btn-primary" id="btn-generate" onclick="UI.generateModel()">Generate model</button>
     <button class="btn" id="btn-export" onclick="ExportDialog.open()" title="Export the model (⌘E)">Export</button>
@@ -2360,6 +2407,26 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
   </div>
 </div>
 
+<!-- ─── Documentation ─── -->
+<div id="docs-modal" class="modal-scrim">
+  <div class="dialog docs-dialog" role="dialog" aria-labelledby="docs-h">
+    <div class="dialog-head">
+      <div style="flex:1;min-width:0;">
+        <h2 id="docs-h">Documentation</h2>
+        <p>What every setting does and what it costs. Hover any setting in the inspector for the short version.</p>
+      </div>
+      <input type="text" id="docs-q" data-nosave class="docs-q" spellcheck="false" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off">
+      <button type="button" class="icon-btn" onclick="Docs.close()" aria-label="Close">✕</button>
+    </div>
+    <div class="rule rule-22" aria-hidden="true"></div>
+    <div class="docs-split">
+      <nav id="docs-toc" class="docs-toc" aria-label="Sections"></nav>
+      <div id="docs-body" class="docs-body"></div>
+    </div>
+    <p id="docs-empty" class="docs-empty" hidden>No setting matches that search.</p>
+  </div>
+</div>
+
 <!-- ─── Filament library ─── -->
 <div id="filament-modal" class="modal-scrim">
   <div class="dialog" style="width:min(560px,94vw);">
@@ -2988,6 +3055,444 @@ const Settings = {
 // ═══════════════════════════════════════════════
 //  INTRO  (first-visit how-to overlay)
 // ═══════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════
+//  DOCS  (the documentation every tooltip and the Docs view read from)
+// ═══════════════════════════════════════════════
+//
+// One entry per setting (or per family of settings that are read together). `ids` are the
+// controls it explains: hovering any of them shows the tooltip, and the Docs view lists them with
+// their live default and range, read from the controls themselves so the numbers can't drift.
+//   t — title · s — one or two sentences (the tooltip) · d — paragraphs (the Docs view)
+// Write `s` so it stands alone; `d` can assume it has been read.
+const DOCS = [
+  { id: 'start', title: 'How a model is made', intro: 'TerraPrint turns a piece of the map into a multi-color 3D print that loads into Bambu Studio ready to slice.', entries: [
+    { key: 'pipeline', ids: [], t: 'From map to print',
+      s: 'Pick an area, Generate, check the model and the filament ledger, then Export a 3MF.',
+      d: [
+        'Search for a place or click a USGS quad, then draw a rectangle or circle. Generate reads elevation for the area (AWS Terrain Tiles, ~10 m in the US), the colors you chose (elevation, satellite photo or land cover) and any water, buildings, routes or boundaries, then builds one watertight solid per color.',
+        'The model view shows what will print. The filament ledger under it estimates grams per filament, purge, print time and the number of filament changes, at the layer height you set in Output. Moving a setting that changes the geometry dims the model until you generate again; nothing regenerates on its own.',
+        'Export writes a 3MF with one object per color. With "Assign these slots in Bambu Studio" on, each color arrives already mapped to its AMS slot, and with "Include print settings" on, the file also carries your printer and process settings.',
+      ] },
+    { key: 'print-ready', ids: [], t: 'Print-ready',
+      s: 'Every export is meant to slice without repair: watertight, no floating parts, no gaps between colors.',
+      d: [
+        'Each color is its own closed solid. Neighbouring colors overlap slightly under the surface (Color overlap) so the slicer never leaves a hairline gap between them. The line under the ledger reads "watertight · no floating parts" when the check passes; if it ever doesn\'t, that is a bug worth reporting with the permalink.',
+      ] },
+  ] },
+
+  { id: 'project', title: 'Project', intro: 'Projects keep quads that are printed one at a time consistent with each other.', entries: [
+    { key: 'projects', ids: [], t: 'Projects',
+      s: 'Lock colors, spools, base elevation and scale across a set of models, so neighbouring quads match at the seams.',
+      d: [
+        'Without a project, each model derives its own palette from its own photo and its own base from its own lowest point, so two neighbouring quads printed a week apart drift apart. A project records those once and replays them: the same colors are found the same way on every quad, the same spools print them, and every quad shares one base elevation and one vertical scale.',
+        'Create a project from the current model, from the selected area, or from the area plus its eight neighbours (best for a quad series: the palette is learned from the whole block). Colors are classified over a margin around each quad so borders agree with the neighbour on the other side.',
+        'While a project is open, the settings it locks are greyed out in the panel. The project card reports how well each new quad matched the locked palette.',
+      ] },
+  ] },
+
+  { id: 'area', title: 'Area', intro: 'How big the model is and how it is cut.', entries: [
+    { key: 'print-size', ids: ['print-size'], t: 'Print size',
+      s: 'Length of the model\'s longer side on the bed, in mm. It sets the horizontal scale.',
+      d: [
+        'The selection\'s longer side is scaled to this length and the other side keeps the map\'s proportions. Everything else follows from the scale: how many millimetres a river or a color region gets, and how tall the terrain is at a given Exaggeration.',
+        'A USGS quad is capped at 220 mm so it fits a 256 mm bed with room for the prime tower. Inside a project, every quad uses the project\'s scale, so neighbours print at the same scale and meet at the seams.',
+      ] },
+    { key: 'tiling', ids: ['tiling-enable', 'tile-rows', 'tile-cols'], t: 'Split into tiles',
+      s: 'Cut one large selection into a grid of tiles that print separately and butt together.',
+      d: [
+        'Each tile is generated at full resolution in one shared coordinate system, with the same base elevation and vertical scale, and the set exports as a ZIP of 3MF files whose edges meet flush. Use it for an area larger than the bed, or for more detail than one model\'s resolution allows.',
+      ] },
+  ] },
+
+  { id: 'terrain', title: 'Terrain', intro: 'The shape of the land.', entries: [
+    { key: 'vert-exag', ids: ['vert-exag'], t: 'Exaggeration',
+      s: 'Multiplies heights. At 1× the terrain is true to scale, which usually looks flat on a print.',
+      d: [
+        'At map scale real relief is shallow: a 1,000 m mountain on a 150 mm print of a 15 km area stands 10 mm tall at 1×. The default 2× suits most landscapes; flat farmland can take 3–5×, big alpine relief often looks right at 1.5×.',
+        'More exaggeration means more layers, so a longer print and more filament changes, because colors swap per layer. The readout shows the peak height on the print.',
+      ] },
+    { key: 'mesh-res', ids: ['mesh-res'], t: 'Resolution',
+      s: 'Elevation samples along each side. More samples give finer detail, bigger files and slower generates.',
+      d: [
+        'The terrain is a grid of this many samples per side, about 2 × res² triangles. The useful limit is the elevation data (~10 m in the US, ~30 m elsewhere) and the nozzle: on a 150 mm print, 512 samples is ~0.3 mm per sample, about one 0.4 mm line. Beyond that you mostly gain file size.',
+        'Color detection and water run at the same resolution, so very low settings also coarsen color borders and narrow rivers.',
+      ] },
+    { key: 'base-height', ids: ['base-height'], t: 'Base',
+      s: 'Solid thickness under the lowest point of the terrain, in mm.',
+      d: [
+        'Gives the model a floor so the lowest valley isn\'t paper-thin. 3–5 mm is typical; the caption shows it in layers. In a project every quad shares one base elevation, so a quad whose lowest ground is higher sits on a thicker base and the tops still line up.',
+      ] },
+    { key: 'steps', ids: ['step-mode', 'step-interval'], t: 'Contour steps',
+      s: 'Terraces the terrain into flat steps every so many metres, like a stacked-contour model.',
+      d: [
+        'Every step is a flat plateau at a multiple of the interval; ground between two steps drops to the lower one. Use 50–100 m in mountains and 25 m on gentle ground. Colors and water still follow the real elevation.',
+      ] },
+  ] },
+
+  { id: 'color', title: 'Color', intro: 'Where each filament goes. Elevation modes stack solid slabs by height; photo and land-cover modes print a thin colored shell over a base.', entries: [
+    { key: 'color-source', ids: ['color-source', 'adv-source', 'adv-colors-on'], t: 'Color source',
+      s: 'What decides each area\'s color: elevation, the satellite photo, land cover, or land cover colored from the photo.',
+      d: [
+        'Elevation — classic 4 color: water, lowland, forest and alpine, split at two elevations. Elevation bands: 4 or 8 colors with limits you set (hypsometric tints).',
+        'Satellite photo: the photo is grouped into the palette, so forest, rock, snow and fields print in their real colors. Hybrid: land cover decides the regions and the photo decides each region\'s color, which keeps borders where the ground really changes. Land cover: Esri / Impact Observatory 10 m classes (trees, crops, rangeland, built, bare, snow), each its own color.',
+        'The three photo modes print a colored shell of Color depth over one base, which needs far fewer filament changes than full-height color.',
+      ] },
+    { key: 'imagery-source', ids: ['imagery-source'], t: 'Imagery',
+      s: 'Which photo feeds the satellite and hybrid colors.',
+      d: [
+        'Sentinel-2 cloudless (EOX): global, 10 m, a cloud-free mosaic. NAIP (USDA): US only, about 1 m, summer leaf-on aerial photos; sharper, but its look varies by state and year and it can carry seams.',
+      ] },
+    { key: 'snap-filaments', ids: ['snap-filaments'], t: 'Print with my filaments',
+      s: 'Replaces the design colors with the nearest spools you own, so the preview, ledger and export show what will actually print.',
+      d: [
+        'Tick the spools you own in the filament library (add spools). Each color goes to the owned spool closest in perceived color. In a project the chosen spools are locked, so later changes to the library can\'t recolor a series.',
+      ] },
+    { key: 'snap-weight', ids: ['snap-weight'], t: 'Fewer swaps',
+      s: 'Trades color accuracy for fewer filament changes. Left keeps every band its nearest spool; right lets similar bands share a spool and fits the palette to your AMS.',
+      d: [
+        'The solver weighs color error, and the contrast lost between neighbouring regions, against the purge it saves: filament changes times grams per change, plus the prime tower. It never lets two bands swap which is lighter, because that reads as wrong terrain. The AMS slot count in Output caps how many spools it may use.',
+      ] },
+    { key: 'classic-limits', ids: ['thresh-forest-lo', 'thresh-hills'], t: 'Elevation limits',
+      s: 'In classic mode, the elevations in metres where lowland turns to forest and forest to alpine.',
+      d: [ 'Set them to the treeline and valley floor of your area; the map\'s elevation readout helps. Water is found separately (see Water).' ] },
+    { key: 'sat-detail', ids: ['sat-detail'], t: 'Detail',
+      s: 'How small a color region may be. High keeps small patches and tight borders; low simplifies into poster-like blocks.',
+      d: [
+        'The photo is first grouped into small regions (superpixels) that follow its edges, from about 430 samples each at 1 to about 12 at 15, and specks smaller than the detail allows are absorbed by their neighbours. Low detail prints cleaner, with fewer one-layer specks and less travel; high detail follows the photo more closely.',
+      ] },
+    { key: 'winter', ids: ['winter-on', 'snowline', 'snow-transition'], t: 'Winter mode',
+      s: 'Adds snow above a snowline, thinning on steep faces, printed in the top color slot as white.',
+      d: [
+        'Snow covers ground above the snowline, fading in over the transition band with a dithered edge so the line doesn\'t ring the mountain like a contour. Slopes steeper than about 55° stay bare rock, as real snow does. Works in every color mode.',
+      ] },
+    { key: 'adv-count', ids: ['adv-count'], t: 'Colors',
+      s: 'Palette size: 4 for one AMS, 8 for two.',
+      d: [
+        'In photo modes with "match most-used color" on, the base shares a spool with one of the colors, so 4 gives four land colors on a dry tile, or water plus three where there is water. Fewer colors means fewer filament changes; a uniform tile may not contain eight distinguishable colors, and the app says so after generating.',
+      ] },
+    { key: 'sat-shape', ids: ['sat-shape'], t: 'Region shape',
+      s: 'How closely color borders follow edges in the photo. Low hugs every edge; high makes rounder, smoother regions.',
+      d: [ 'Low values follow field edges, shorelines and ridgelines tightly but can turn ragged on noisy imagery; high values give calmer, more printable outlines.' ] },
+    { key: 'sat-smooth', ids: ['sat-smooth'], t: 'Texture smoothing',
+      s: 'Smooths the photo\'s texture before regions are found. Low keeps crisp detail; high ignores texture such as tree crowns.',
+      d: [ 'An edge-preserving blur: it evens out texture inside a cover type while keeping the borders between cover types. 0 turns it off.' ] },
+    { key: 'sat-feather', ids: ['sat-feather'], t: 'Edge feather',
+      s: 'Stipples color borders into a short dotted gradient instead of a hard line. Adds no filament changes.',
+      d: [ 'Dots are at least ~1 mm so they print, and thin out with distance from the border. Water edges stay crisp. Because the slicer prints each color\'s dots on a layer in one go, feathering costs a little travel, not extra swaps.' ] },
+    { key: 'photo-adjust', ids: ['sat-satur', 'sat-contrast', 'sat-bright', 'sat-autolevels'], t: 'Photo adjustments',
+      s: 'Adjust the photo before colors are picked. They change which colors are found, not only how they look.',
+      d: [
+        'Saturation pulls similar greens and browns apart (or calms a garish photo). Contrast and Brightness shift the tonal range. Auto levels stretches a hazy, low-contrast photo to full range first; leave it off for photos that already look right.',
+      ] },
+    { key: 'sat-deshade', ids: ['sat-deshade'], t: 'Flatten shading',
+      s: 'Removes sunlight and shadow from the photo before grouping, so colors follow ground cover rather than which slopes face the sun.',
+      d: [
+        'TerraPrint estimates where the light came from by comparing the photo with the terrain, divides that shading out, and skips the step when the photo shows no clear relation (flat ground, cloud). Printed colors are still taken from the well-lit pixels, so the model doesn\'t come out dull. 60% is the default.',
+      ] },
+    { key: 'sat-cap', ids: ['sat-cap'], t: 'Elevation cap',
+      s: 'Stops dark colors climbing high slopes: each color gets a height ceiling, and pixels above it move up to a color that belongs there.',
+      d: [ 'A shaded high slope photographs dark and can be grouped with low forest. Flatten shading usually fixes this already, so the cap is off by default.' ] },
+    { key: 'sat-high', ids: ['sat-high'], t: 'High-elevation tints',
+      s: 'Reserves 2–3 colors for the top 15% of the land, so rock gets light and shadow tones instead of one flat color.',
+      d: [ 'Rock is a small share of most tiles, so grouping the whole photo at once gives it a single color. This gives the rock zone its own colors. Satellite mode with 8 colors only.' ] },
+    { key: 'sat-depth', ids: ['sat-depth'], t: 'Color depth',
+      s: 'Thickness of the colored shell over the base in photo modes, in mm. It deepens automatically on steep faces.',
+      d: [
+        'Each color is a shell this deep following the surface. A thinner shell uses less colored filament and spans fewer layers, so fewer filament changes; too thin and a cliff can show the base through, which the automatic deepening on steep faces guards against. 1.2–2.5 mm works well.',
+      ] },
+    { key: 'color-overlap', ids: ['color-overlap'], t: 'Color overlap',
+      s: 'How far neighbouring colors reach under each other, in mm. Closes hairline gaps between colors after slicing.',
+      d: [ 'Overlap happens below the surface, so it doesn\'t change what you see; too much can bleed at thin borders. It is capped below the grid spacing so a narrow region can\'t fold over. 0 turns it off.' ] },
+    { key: 'base-color', ids: ['sat-base-auto', 'sat-base-color'], t: 'Base color',
+      s: 'Color of the solid base under the photo shell. "Match most-used color" prints it with the land color covering the most area, so it needs no AMS slot of its own.',
+      d: [
+        'The base fills the model under the shell and shows on the side walls. Sharing a spool with a land color frees a slot for one more land color (when the tile has no water) and cut purge 14–34% on the test areas, because that color then costs no changes of its own. In a project the base color comes from the whole project, so every quad\'s walls match.',
+        'Turn it off to choose a base color yourself, for example a neutral grey for the walls.',
+      ] },
+    { key: 'palette', ids: ['adv-color-0', 'adv-color-1', 'adv-color-2', 'adv-color-3', 'adv-color-4', 'adv-color-5', 'adv-color-6', 'adv-color-7', 'adv-color-8', 'adv-thresh-1', 'adv-thresh-2', 'adv-thresh-3', 'adv-thresh-4', 'adv-thresh-5', 'adv-thresh-6'], t: 'Palette colors and limits',
+      s: 'The color of each band and, in elevation-band mode, the elevation where each tint begins.',
+      d: [
+        'In photo and land-cover modes these are filled in with the colors found on each generate; editing them there is overwritten next time. In elevation-band mode they are yours: Auto-fit spreads the limits evenly over the tile\'s elevation range. Tint 8 appears only for the slot a shared base frees.',
+      ] },
+  ] },
+
+  { id: 'water', title: 'Water', intro: 'Sea, lakes and rivers.', entries: [
+    { key: 'water-detect', ids: ['water-detect'], t: 'Detect water',
+      s: 'Colors sea, lakes and rivers as water, from OpenStreetMap map tiles plus 10 m land cover.',
+      d: [
+        'The outline comes from OpenStreetMap vector tiles (VersaTiles, with OpenFreeMap as the fallback, and the Overpass API if both fail): the sea as drawn polygons, lake and river areas, and river and canal lines. Land-cover water adds what the map lacks, but only on gentle ground (Max slope).',
+        'Lakes are levelled to one surface; rivers follow the terrain downhill. Rivers drawn only as a line are printed at least ~0.8 mm wide so they stay continuous; streams are left out, since at print scale most would be wider than the stream. Paint mode can add or remove water by hand.',
+      ] },
+    { key: 'water-depth', ids: ['water-depth'], t: 'Depth',
+      s: 'In elevation color modes, how deep the water color goes below the surface, in mm.',
+      d: [ 'The water surface stays where the terrain is; the land under it is lowered by this much and filled with the water color. From above it looks the same at any depth; 1–2 mm is plenty. Photo modes use Color depth instead.' ] },
+    { key: 'water-slope', ids: ['water-slope'], t: 'Max slope',
+      s: 'Land-cover water on ground steeper than this is ignored, which keeps hillside shadows from turning blue. Map water is exempt.',
+      d: [ 'Satellite land cover sometimes reads deep shadow as water. Real water lies flat, so water it finds on steep ground is dropped. Water drawn on the map is always kept.' ] },
+  ] },
+
+  { id: 'features', title: 'Features', intro: 'Things added on top of the terrain. Each takes its own color, so its own AMS slot.', entries: [
+    { key: 'buildings', ids: ['buildings-enable', 'building-color', 'building-height-scale', 'building-min-height'], t: 'Buildings',
+      s: 'Adds OpenStreetMap building footprints as raised blocks in their own color.',
+      d: [ 'Heights come from the map\'s height or levels tags, else the default height. Height scale multiplies them. At most print scales buildings are tiny, so they read best on small areas such as a town or a campus.' ] },
+    { key: 'boundaries', ids: ['bnd-park', 'bnd-forest', 'bnd-wild'], t: 'Protected areas',
+      s: 'Shows park, national forest and wilderness boundaries on the map, and picks which ones are engraved.',
+      d: [ 'Boundaries come from OpenStreetMap. Turn on the kinds you want, then Engrave boundary lines to cut them into the model.' ] },
+    { key: 'engrave', ids: ['bnd-engrave', 'bnd-groove-width', 'bnd-groove-depth', 'bnd-inlay', 'bnd-inlay-color'], t: 'Engrave boundary lines',
+      s: 'Cuts the chosen boundaries into the terrain as a groove; Color inlay fills the groove with its own color.',
+      d: [ 'Groove width and depth are in mm on the print; keep the width at 1 mm or more so it prints cleanly. The inlay is a ribbon seated in the groove and needs an AMS slot of its own.' ] },
+    { key: 'route', ids: ['route-color', 'route-width'], t: 'GPX route',
+      s: 'Color and width (mm) of a loaded GPX track, raised slightly above the terrain.',
+      d: [ 'Load a GPX file to drape a hike or ride over the model. The route prints in its own color.' ] },
+  ] },
+
+  { id: 'compose', title: 'Compose', intro: 'A frame, title and legend for display.', entries: [
+    { key: 'frame', ids: ['frame-enable', 'frame-layout', 'frame-style'], t: 'Display frame',
+      s: 'Adds a frame with title, coordinates, legend and scale: attached to the model, engraved on its edges, or as a separate card.',
+      d: [
+        'Attached frame: a border and a text panel around the terrain. Engrave base edges: letters on the model\'s side walls, no frame. Separate card: a printed card to stand behind or below the model in a shadowbox. The style chips set every frame control to a finished look in one click.',
+        'The frame and its text take two AMS slots, which Fewer swaps leaves free.',
+      ] },
+    { key: 'frame-text', ids: ['frame-title', 'frame-subtitle', 'frame-text-scale', 'frame-align'], t: 'Title and text',
+      s: 'The words on the frame, their size and alignment. An empty title uses the place or quad name.',
+      d: [ 'Text size scales everything in the cartouche together. Very small text on a 0.4 mm nozzle loses its counters; 1× or more is safest.' ] },
+    { key: 'frame-geom', ids: ['frame-width', 'frame-panel', 'frame-inset'], t: 'Frame size',
+      s: 'Margin around the terrain, depth of the text panel, and how far the terrain is recessed, in mm.',
+      d: [ 'Inset 0 keeps the terrain flush with the frame; a positive inset sits it in a well, which protects the edges.' ] },
+    { key: 'frame-rim', ids: ['frame-border-on', 'frame-rim-width', 'frame-rim-height'], t: 'Raised border',
+      s: 'A lip around the outside of the frame, with its width and height in mm.',
+      d: [ 'A rim stiffens the frame and frames the terrain visually. Keep the width at least 1 mm.' ] },
+    { key: 'edge', ids: ['edge-style', 'edge-title-side', 'edge-coords-side'], t: 'Edge lettering',
+      s: 'For engraved edges: raised or flush letters, and which side carries the title and the coordinates.',
+      d: [ 'Raised letters stand proud of the wall; flush letters are inlaid so the wall stays flat, which is better if models sit side by side.' ] },
+    { key: 'card', ids: ['card-width', 'card-thick', 'card-border'], t: 'Separate card',
+      s: 'Size, thickness and border of the separate title card.',
+      d: [ 'The card prints flat as its own object, sized independently of the model.' ] },
+    { key: 'cartouche', ids: ['frame-title-on', 'frame-subtitle-on', 'frame-coords-on', 'frame-legend-on', 'frame-scale-on', 'frame-arch-on'], t: 'Cartouche elements',
+      s: 'Which parts appear: title, subtitle, coordinates, color legend, scale bar, and an arched top.',
+      d: [ 'The legend lists only the colors that are present in the model.' ] },
+  ] },
+
+  { id: 'output', title: 'Output', intro: 'Your printer and how you will slice. These drive the estimates and the export.', entries: [
+    { key: 'bed-size', ids: ['bed-size'], t: 'Bed',
+      s: 'Your printer\'s bed (square), in mm. Used to warn when a model won\'t fit.',
+      d: [ 'The P1S and X1 are 256 mm. The Area group shows the margin left around the model.' ] },
+    { key: 'filament-cost', ids: ['filament-cost'], t: 'Filament cost',
+      s: 'Price per kilogram, for the cost in the ledger.',
+      d: [ 'Cost counts printed filament and estimated purge.' ] },
+    { key: 'layer-height', ids: ['layer-height'], t: 'Layer height',
+      s: 'The layer height you will slice at. Filament changes happen per layer, so it drives the purge and time estimates.',
+      d: [ 'A 0.08 mm print has 2.5× the filament changes of a 0.20 mm one. With "Include print settings" on, the export also writes this layer height into the Bambu project.' ] },
+    { key: 'ams-units', ids: ['ams-units'], t: 'AMS',
+      s: 'How many AMS slots you have. Fewer swaps fits the palette to them, and Export assigns colors to them.',
+      d: [ 'One AMS has four slots. The frame and its text, buildings, routes and boundary inlays each need a slot too.' ] },
+  ] },
+
+  { id: 'export', title: 'Export', intro: 'Writing the 3MF for Bambu Studio.', entries: [
+    { key: 'export-bambu', ids: ['export-bambu'], t: 'Assign these slots in Bambu Studio',
+      s: 'Writes each color\'s AMS slot into the 3MF, so Bambu Studio opens it with every object on the right filament.',
+      d: [ 'The slot list in the dialog shows which spool goes where; pick a slot to swap two colors. Slots are remembered per color, and per project, so a series loads the same way every time. Verified in Bambu Studio.' ] },
+    { key: 'export-bambu-settings', ids: ['export-bambu-settings'], t: 'Include print settings',
+      s: 'Also writes printer, process and filament settings into the 3MF, from your P1S project (or another Bambu project you choose).',
+      d: [
+        'One filament profile per color from the matching spool line, flush volumes computed from the actual colors the way Studio computes them, your layer height, and the model and prime tower placed clear of each other and of the purge chute. When a large model leaves no room for the tower, the export leaves it for Studio to place.',
+        'Use settings from another Bambu project to replace the built-in settings with any project you have saved in Studio.',
+      ] },
+    { key: 'export-flush-infill', ids: ['export-flush-infill'], t: 'Flush into infill',
+      s: 'Lets Bambu Studio purge into the model\'s infill instead of the prime tower: less waste for the same colors.',
+      d: [ 'Purge was about 70% of the filament on a measured multi-color terrain print, so this is the biggest single saving. It has no effect on what you see, since infill is hidden.' ] },
+  ] },
+];
+
+const Docs = {
+  _byId: null,     // control id → entry
+  _byKey: null,    // entry key → { entry, section }
+  _built: false,
+
+  index() {
+    if (this._byId) return;
+    this._byId = new Map(); this._byKey = new Map();
+    for (const sec of DOCS) for (const e of sec.entries) {
+      this._byKey.set(e.key, { entry: e, section: sec });
+      for (const id of e.ids) this._byId.set(id, e);
+    }
+  },
+  forControl(id) { this.index(); return this._byId.get(id) || null; },
+
+  // ── Tooltips ──
+  // Every documented control, and the label that names it, carries data-doc. Hovering one shows
+  // the entry's one-line summary after a short pause; the card stays while the pointer is on it,
+  // so its "Docs" link can be reached. The native title is dropped so two tooltips never stack.
+  initTips() {
+    this.index();
+    for (const [id, e] of this._byId) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const targets = [el, ...document.querySelectorAll(`label[for="${CSS.escape(id)}"]`)];
+      const wrapLabel = el.closest('label');
+      if (wrapLabel) targets.push(wrapLabel);
+      targets.forEach(t => { t.dataset.doc = e.key; t.removeAttribute('title'); });
+    }
+    const tip = document.createElement('div');
+    tip.id = 'doc-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+    document.body.appendChild(tip);
+    this._tip = tip;
+    let showT = null, hideT = null, cur = null;
+    const hide = () => { clearTimeout(showT); clearTimeout(hideT); tip.hidden = true; cur = null; };
+    const hideSoon = () => { clearTimeout(showT); clearTimeout(hideT); hideT = setTimeout(hide, 180); };
+    document.addEventListener('mouseover', ev => {
+      if (tip.contains(ev.target)) { clearTimeout(hideT); return; }
+      const t = ev.target.closest && ev.target.closest('[data-doc]');
+      if (!t) { if (!tip.hidden || showT) hideSoon(); return; }
+      if (t === cur && !tip.hidden) { clearTimeout(hideT); return; }
+      clearTimeout(showT); clearTimeout(hideT);
+      showT = setTimeout(() => { cur = t; this._showTip(t); }, tip.hidden ? 450 : 80);
+    });
+    tip.addEventListener('mouseleave', hideSoon);
+    document.addEventListener('mousedown', ev => { if (!tip.contains(ev.target)) hide(); }, true);
+    document.addEventListener('scroll', hide, true);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !tip.hidden) { hide(); ev.stopPropagation(); } }, true);
+    tip.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-open]');
+      if (b) { hide(); this.open(b.dataset.open); }
+    });
+  },
+
+  _showTip(t) {
+    const { entry } = this._byKey.get(t.dataset.doc) || {};
+    if (!entry) return;
+    const tip = this._tip;
+    tip.innerHTML = `<div class="dt-t">${entry.t}</div><div class="dt-s">${entry.s}</div>` +
+      (entry.d && entry.d.length ? `<button type="button" class="dt-more" data-open="${entry.key}">Read more in Docs</button>` : '');
+    tip.hidden = false;
+    const r = t.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    // Beside the inspector (to its right) when there's room, so it never covers the row's value;
+    // otherwise below the target.
+    const panel = t.closest('#side-panel');
+    let x, y;
+    if (panel) {
+      const pr = panel.getBoundingClientRect();
+      x = pr.right + 8; y = r.top + r.height / 2 - th / 2;
+    } else { x = r.left; y = r.bottom + 6; }
+    if (x + tw > innerWidth - 8) x = innerWidth - tw - 8;
+    if (y + th > innerHeight - 8) y = r.top - th - 6;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  },
+
+  // ── Docs view ──
+  _fmtControl(id) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const lab = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+    let name = lab ? (lab.firstChild && lab.firstChild.nodeType === 3 ? lab.firstChild.textContent : lab.textContent) : (el.getAttribute('aria-label') || id);
+    name = name.replace(/\s+/g, ' ').trim() || id;
+    let def = '', range = '';
+    if (el.type === 'checkbox') def = el.defaultChecked ? 'on' : 'off';
+    else if (el.tagName === 'SELECT') {
+      const o = [...el.options].find(o => o.defaultSelected) || el.options[0];
+      def = o ? o.textContent.trim() : '';
+      range = [...el.options].map(o => o.textContent.trim()).join(' · ');
+    } else if (el.type === 'color') def = el.defaultValue.toUpperCase();
+    else if (el.type === 'hidden') return null;
+    else {
+      def = el.defaultValue || '—';
+      if (el.min !== '' && el.max !== '') range = `${el.min} – ${el.max}` + (el.step && el.step !== 'any' ? `, step ${el.step}` : '');
+    }
+    return { id, name, def, range, swatch: el.type === 'color' ? el.defaultValue : null };
+  },
+
+  build() {
+    if (this._built) return;
+    this.index();
+    const toc = document.getElementById('docs-toc'), body = document.getElementById('docs-body');
+    toc.innerHTML = DOCS.map(sec => `<a href="#" data-sec="${sec.id}">${sec.title}</a>`).join('');
+    body.innerHTML = DOCS.map(sec => `
+      <section class="doc-sec" id="doc-sec-${sec.id}" data-sec="${sec.id}">
+        <h3>${sec.title}</h3>
+        ${sec.intro ? `<p class="doc-intro">${sec.intro}</p>` : ''}
+        ${sec.entries.map(e => {
+          const ctrls = e.ids.map(id => this._fmtControl(id)).filter(Boolean);
+          const inPanel = e.ids.some(id => document.getElementById(id)?.closest('#side-panel'));
+          return `<article class="doc-entry" id="doc-${e.key}" data-key="${e.key}">
+            <h4>${e.t}</h4>
+            <p class="doc-s">${e.s}</p>
+            ${(e.d || []).map(p => `<p>${p}</p>`).join('')}
+            ${ctrls.length ? `<table class="doc-ctrls"><thead><tr><th>Control</th><th>Default</th><th>Range</th></tr></thead><tbody>${ctrls.map(c =>
+              `<tr><td>${c.name}</td><td class="mono">${c.swatch ? `<i style="background:${c.swatch}"></i>` : ''}${c.def}</td><td class="mono">${c.range || '—'}</td></tr>`).join('')}</tbody></table>` : ''}
+            ${inPanel ? `<button type="button" class="bn-link doc-show" data-show="${e.key}">Show in the inspector</button>` : ''}
+          </article>`;
+        }).join('')}
+      </section>`).join('');
+    toc.addEventListener('click', ev => {
+      const a = ev.target.closest('[data-sec]'); if (!a) return;
+      ev.preventDefault();
+      document.getElementById('docs-q').value = ''; this.filter('');
+      document.getElementById('doc-sec-' + a.dataset.sec).scrollIntoView({ block: 'start' });
+    });
+    body.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-show]'); if (b) this.showInPanel(b.dataset.show);
+    });
+    // The contents column follows the reading position.
+    body.addEventListener('scroll', () => {
+      const top = body.getBoundingClientRect().top + 40;
+      let on = DOCS[0].id;
+      body.querySelectorAll('.doc-sec').forEach(s => { if (s.getBoundingClientRect().top <= top) on = s.dataset.sec; });
+      toc.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.sec === on));
+    });
+    const q = document.getElementById('docs-q');
+    q.addEventListener('input', () => this.filter(q.value));
+    this._built = true;
+  },
+
+  filter(q) {
+    q = (q || '').trim().toLowerCase();
+    let n = 0;
+    document.querySelectorAll('#docs-body .doc-sec').forEach(sec => {
+      let shown = 0;
+      sec.querySelectorAll('.doc-entry').forEach(a => {
+        const hit = !q || a.textContent.toLowerCase().includes(q);
+        a.hidden = !hit; if (hit) shown++;
+      });
+      sec.hidden = !shown; n += shown;
+    });
+    document.getElementById('docs-empty').hidden = n > 0;
+  },
+
+  open(key) {
+    this.build();
+    document.getElementById('docs-modal').classList.add('open');
+    const q = document.getElementById('docs-q');
+    q.value = ''; this.filter('');
+    const body = document.getElementById('docs-body');
+    if (key && document.getElementById('doc-' + key)) {
+      const el = document.getElementById('doc-' + key);
+      el.scrollIntoView({ block: 'start' });
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    } else body.scrollTop = 0;
+    body.dispatchEvent(new Event('scroll'));
+    if (!key) q.focus();
+  },
+  isOpen() { return document.getElementById('docs-modal')?.classList.contains('open'); },
+  close() { document.getElementById('docs-modal').classList.remove('open'); },
+
+  // Close the docs and bring the setting itself into view in the inspector.
+  showInPanel(key) {
+    const { entry } = this._byKey.get(key) || {};
+    const el = entry && entry.ids.map(id => document.getElementById(id)).find(e => e && e.closest('#side-panel') && e.type !== 'hidden');
+    if (!el) return;
+    this.close();
+    const g = el.closest('.insp-group');
+    if (g) Inspector.focus(g.dataset.g);
+    // Open any fold or revealed-options block on the way.
+    for (let p = el.parentElement; p && p.id !== 'side-panel'; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+    const row = el.closest('.prop, .input-group, .threshold-row, .row, .input-row, .tgl') || el;
+    if (row.offsetParent === null) { toast(`${entry.t} is hidden in the current color mode`); return; }
+    row.scrollIntoView({ block: 'center' });
+    row.classList.remove('doc-flash'); void row.offsetWidth; row.classList.add('doc-flash');
+  },
+};
 
 const Intro = {
   KEY: 'terraprint-intro-dismissed',
@@ -4384,6 +4889,111 @@ const Landcover = {
 };
 
 // ═══════════════════════════════════════════════
+//  MVT  (Mapbox Vector Tile decoder, just what water needs)
+// ═══════════════════════════════════════════════
+//
+// A vector tile is a protobuf: Tile{ layers } → Layer{ name, features, keys, values, extent } →
+// Feature{ tags (key/value index pairs), type (1 point, 2 line, 3 polygon), geometry (packed
+// MoveTo/LineTo/ClosePath commands with zigzag deltas) }. Decoding is ~80 lines, so no library.
+// decode(bytes, want) → { layerName: { extent, features: [{ type, props, rings: [[[x, y], …], …] }] } }
+// Only layers named in `want` are decoded (a basemap tile carries roads, buildings, labels…).
+const MVT = {
+  decode(buf, want) {
+    const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let p = 0;
+    const varint = () => {
+      let r = 0, s = 0, b;
+      do { b = u[p++]; r += (b & 0x7f) * Math.pow(2, s); s += 7; } while (b & 0x80);
+      return r;
+    };
+    const skip = wt => {
+      if (wt === 0) varint();
+      else if (wt === 1) p += 8;
+      else if (wt === 2) { const l = varint(); p += l; }
+      else if (wt === 5) p += 4;
+      else throw new Error('MVT: bad wire type ' + wt);
+    };
+    const str = (a, b) => new TextDecoder().decode(u.subarray(a, b));
+    const zz = n => (n % 2 ? -(n + 1) / 2 : n / 2);
+    const value = end => {
+      let v = null;
+      while (p < end) {
+        const t = varint(), f = t >> 3, wt = t & 7;
+        if (f === 1) { const l = varint(); v = str(p, p + l); p += l; }
+        else if (f === 2) { v = new DataView(u.buffer, u.byteOffset + p, 4).getFloat32(0, true); p += 4; }
+        else if (f === 3) { v = new DataView(u.buffer, u.byteOffset + p, 8).getFloat64(0, true); p += 8; }
+        else if (f === 4 || f === 5) v = varint();
+        else if (f === 6) v = zz(varint());
+        else if (f === 7) v = !!varint();
+        else skip(wt);
+      }
+      return v;
+    };
+    const packed = end => { const a = []; while (p < end) a.push(varint()); return a; };
+    const geometry = cmds => {
+      const rings = [];
+      let x = 0, y = 0, ring = null;
+      for (let i = 0; i < cmds.length;) {
+        const c = cmds[i++], id = c & 7, n = c >> 3;
+        if (id === 1 || id === 2) {
+          for (let k = 0; k < n; k++) {
+            x += zz(cmds[i++]); y += zz(cmds[i++]);
+            if (id === 1) { ring = [[x, y]]; rings.push(ring); } else ring.push([x, y]);
+          }
+        } else if (id === 7) { if (ring && ring.length) ring.push(ring[0].slice()); }
+      }
+      return rings;
+    };
+    const out = {};
+    while (p < u.length) {
+      const t = varint(), f = t >> 3, wt = t & 7;
+      if (f !== 3 || wt !== 2) { skip(wt); continue; }
+      const lend = varint() + p;
+      // First pass over the layer for its name; decode the rest only if wanted.
+      const start = p;
+      let name = null;
+      while (p < lend) {
+        const t2 = varint(), f2 = t2 >> 3, w2 = t2 & 7;
+        if (f2 === 1) { const l = varint(); name = str(p, p + l); p += l; } else skip(w2);
+      }
+      if (!want || want.includes(name)) {
+        p = start;
+        const keys = [], vals = [], feats = [];
+        let extent = 4096;
+        while (p < lend) {
+          const t2 = varint(), f2 = t2 >> 3, w2 = t2 & 7;
+          if (f2 === 3) { const l = varint(); keys.push(str(p, p + l)); p += l; }
+          else if (f2 === 4) { const l = varint(); vals.push(value(p + l)); }
+          else if (f2 === 5) extent = varint();
+          else if (f2 === 2) {
+            const fend = varint() + p;
+            let tags = [], type = 0, cmds = [];
+            while (p < fend) {
+              const t3 = varint(), f3 = t3 >> 3, w3 = t3 & 7;
+              if (f3 === 2) tags = packed(varint() + p);
+              else if (f3 === 3) type = varint();
+              else if (f3 === 4) cmds = packed(varint() + p);
+              else skip(w3);
+            }
+            feats.push({ type, tags, cmds });
+          } else skip(w2);
+        }
+        out[name] = {
+          extent,
+          features: feats.map(ft => {
+            const props = {};
+            for (let k = 0; k + 1 < ft.tags.length; k += 2) props[keys[ft.tags[k]]] = vals[ft.tags[k + 1]];
+            return { type: ft.type, props, rings: geometry(ft.cmds) };
+          }),
+        };
+      }
+      p = lend;
+    }
+    return out;
+  },
+};
+
+// ═══════════════════════════════════════════════
 //  WATER DETECTION
 // ═══════════════════════════════════════════════
 
@@ -4394,20 +5004,185 @@ const WaterDetection = {
 
   _raw: new Map(),   // bounds → raw Overpass JSON (resolution-independent; see overpassDetect)
 
-  // Detect water bodies via OSM Overpass API.
-  // Returns { lakeMask, flattenMask }:
-  //   lakeMask    — every water pixel (still + flowing) → coloured as water
+  // Detect water: OSM vector tiles first, Overpass as the fallback.
+  // Returns { lakeMask, flattenMask, oceanMask, source }:
+  //   lakeMask    — every mapped water pixel (still + flowing) → coloured as water
   //   flattenMask — still-water pixels only (lakes/ponds/reservoirs) → flattened
+  //   oceanMask   — sea, from the tiles' ocean polygons (null from Overpass, which has no
+  //                 ready-made sea; MeshGen then falls back to the sea-level threshold)
   // On failure returns nulls so ocean-only detection still works.
   async detect(bounds, resolution) {
     try {
+      showLoading('Reading map water…');
+      return await this.tileDetect(bounds, resolution);
+    } catch (e) {
+      console.warn('Map water tiles unavailable, trying Overpass:', e);
+    }
+    try {
       showLoading('Detecting water bodies…');
-      return await this.overpassDetect(bounds, resolution);
+      return { ...(await this.overpassDetect(bounds, resolution)), oceanMask: null, source: 'Overpass' };
     } catch (e) {
       console.warn('Water detection failed, using ocean-only:', e);
       toast('Lake detection unavailable — coloring ocean water only.');
-      return { lakeMask: null, flattenMask: null };
+      return { lakeMask: null, flattenMask: null, oceanMask: null, source: null };
     }
+  },
+
+  // ── Vector tiles ──
+  // Free, keyless, CORS-open OSM basemap tiles (checked 2026-12-20). They carry the sea as
+  // ready-made ocean polygons — Overpass only has open coastline ways that would have to be
+  // assembled — and the river and lake areas already joined into polygons. Public Overpass
+  // servers were also failing outright during testing (at capacity, or a mirror with no
+  // database), which silently dropped every river. The two services use different schemas;
+  // `kind` normalises a feature to ocean / still / flow / line / null.
+  TILE_SOURCES: [
+    { name: 'VersaTiles', url: async () => 'https://tiles.versatiles.org/tiles/osm/{z}/{x}/{y}',
+      layers: ['ocean', 'water_polygons', 'water_lines'],
+      kind: (layer, p) => {
+        if (layer === 'ocean') return 'ocean';
+        if (layer === 'water_polygons') return ['river', 'canal', 'ditch', 'stream', 'drain'].includes(p.kind) ? 'flow' : 'still';
+        if (layer === 'water_lines') return (p.kind === 'river' || p.kind === 'canal') && !p.tunnel ? 'line' : null;
+        return null;
+      } },
+    { name: 'OpenFreeMap', url: async () => (await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0],
+      layers: ['water', 'waterway'],
+      kind: (layer, p) => {
+        if (layer === 'water') {
+          if (p.class === 'ocean') return 'ocean';
+          if (p.class === 'swimming_pool') return null;
+          return p.class === 'river' ? 'flow' : 'still';
+        }
+        if (layer === 'waterway') return (p.class === 'river' || p.class === 'canal') && p.brunnel !== 'tunnel' && !p.intermittent ? 'line' : null;
+        return null;
+      } },
+  ],
+  _tileCache: new Map(),   // url → decoded water layers (resolution-independent)
+
+  // Highest zoom (≤ 14, the services' maximum) whose tile cover stays ≤ 80 tiles. A 7.5′ quad
+  // is ~60 tiles at z14; water tiles are mostly a few KB.
+  _tileCover(bounds) {
+    const s = bounds.getSouth(), w = bounds.getWest(), n = bounds.getNorth(), e = bounds.getEast();
+    const tx = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
+    const ty = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+    for (let z = 14; z >= 8; z--) {
+      const x0 = tx(w, z), x1 = tx(e, z), y0 = ty(n, z), y1 = ty(s, z);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 80 || z === 8) {
+        const tiles = [];
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.push([z, x, y]);
+        return { z, tiles };
+      }
+    }
+  },
+
+  async _fetchTile(url) {
+    if (this._tileCache.has(url)) return this._tileCache.get(url);
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+        if (r.status === 204 || r.status === 404) return null;           // no data: empty tile
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        let b = new Uint8Array(await r.arrayBuffer());
+        if (b[0] === 0x1f && b[1] === 0x8b) {                            // gzip without the header
+          b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+        }
+        return b;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr;
+  },
+
+  async tileDetect(bounds, resolution) {
+    const s = bounds.getSouth(), w = bounds.getWest(), n = bounds.getNorth(), e = bounds.getEast();
+    const { z, tiles } = this._tileCover(bounds);
+    let lastErr = null;
+    for (const src of this.TILE_SOURCES) {
+      try {
+        const tmpl = await src.url();
+        const decoded = new Array(tiles.length);
+        let next = 0;
+        const worker = async () => {
+          while (next < tiles.length) {
+            const k = next++, [tz, tx, ty] = tiles[k];
+            const url = tmpl.replace('{z}', tz).replace('{x}', tx).replace('{y}', ty);
+            let d = this._tileCache.get(url);
+            if (!d) {
+              const b = await this._fetchTile(url);
+              d = b ? MVT.decode(b, src.layers) : {};
+              this._tileCache.set(url, d);
+              if (this._tileCache.size > 600) this._tileCache.delete(this._tileCache.keys().next().value);
+            }
+            decoded[k] = d;
+          }
+        };
+        await Promise.all(Array.from({ length: 8 }, worker));
+        const out = this._rasterTiles(decoded, tiles, src, { s, w, n, e }, resolution);
+        out.source = src.name;
+        return out;
+      } catch (err) { lastErr = err; console.warn(`Water tiles from ${src.name} failed:`, err); }
+    }
+    throw lastErr || new Error('No water tile source answered');
+  },
+
+  _rasterTiles(decoded, tiles, src, b, resolution) {
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = resolution; const cx = cv.getContext('2d'); cx.fillStyle = cx.strokeStyle = 'white'; return cx; };
+    const still = mk(), flow = mk(), ocean = mk();
+    const lngToX = lng => (lng - b.w) / (b.e - b.w) * resolution;
+    const latToY = lat => (b.n - lat) / (b.n - b.s) * resolution;
+    const lineW = this._lineWidthPx(b, resolution);
+    for (let k = 0; k < tiles.length; k++) {
+      const [z, x, y] = tiles[k], d = decoded[k], N = 2 ** z;
+      const lonOf = fx => fx / N * 360 - 180;
+      const latOf = fy => Math.atan(Math.sinh(Math.PI * (1 - 2 * fy / N))) * 180 / Math.PI;
+      // Clip to the tile's own square: tiles carry a buffer of their neighbours' geometry.
+      const cx0 = lngToX(lonOf(x)), cx1 = lngToX(lonOf(x + 1)), cy0 = latToY(latOf(y)), cy1 = latToY(latOf(y + 1));
+      for (const layer of src.layers) {
+        const L = d[layer];
+        if (!L) continue;
+        const ext = L.extent || 4096;
+        const P = ([px, py]) => [lngToX(lonOf(x + px / ext)), latToY(latOf(y + py / ext))];
+        for (const f of L.features) {
+          const kind = src.kind(layer, f.props || {});
+          if (!kind || !f.rings.length) continue;
+          const ctx = kind === 'ocean' ? ocean : kind === 'still' ? still : flow;
+          ctx.save();
+          ctx.beginPath(); ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0); ctx.clip();
+          ctx.beginPath();
+          for (const r of f.rings) r.forEach((pt, i) => { const [qx, qy] = P(pt); if (i) ctx.lineTo(qx, qy); else ctx.moveTo(qx, qy); });
+          if (kind === 'line' && f.type === 2) {
+            ctx.lineWidth = lineW(null); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+          } else if (f.type === 3) ctx.fill('evenodd');
+          ctx.restore();
+        }
+      }
+    }
+    const sd = still.getImageData(0, 0, resolution, resolution).data;
+    const fd = flow.getImageData(0, 0, resolution, resolution).data;
+    const od = ocean.getImageData(0, 0, resolution, resolution).data;
+    const lakeMask = new Uint8Array(resolution * resolution), flattenMask = new Uint8Array(resolution * resolution);
+    const oceanMask = new Uint8Array(resolution * resolution);
+    for (let i = 0; i < lakeMask.length; i++) {
+      const st = sd[i*4] > 128, fl = fd[i*4] > 128;
+      if (st || fl) lakeMask[i] = 1;
+      if (st) flattenMask[i] = 1;
+      if (od[i*4] > 128) oceanMask[i] = 1;
+    }
+    return { lakeMask, flattenMask, oceanMask };
+  },
+
+  // Centreline width in grid pixels: a tagged width (metres) wins, otherwise a typical river
+  // width, and never thinner than 1.5 samples or ~0.8 mm on the print — the narrowest water a
+  // 0.4 mm nozzle lays down reliably — so a river stays one continuous line, not dashes.
+  _lineWidthPx(b, resolution) {
+    const midLat = (b.s + b.n) / 2 * Math.PI / 180;
+    const geoWm = (b.e - b.w) * Math.cos(midLat) * 111320, geoHm = (b.n - b.s) * 111320;
+    const mPerPx = geoWm / resolution;
+    const printMm = parseFloat(document.getElementById('print-size')?.value) || 150;
+    const minM = 0.8 / (printMm / Math.max(geoWm, geoHm));
+    return (widthM, kind) => {
+      const m = isFinite(widthM) && widthM > 0 && widthM < 5000 ? widthM : (kind === 'canal' ? 10 : 15);
+      return Math.max(1.5, Math.max(m, minM) / mPerPx);
+    };
   },
 
   async overpassDetect(bounds, resolution) {
@@ -4465,19 +5240,8 @@ const WaterDetection = {
       ctx.fill();
     };
 
-    // Centreline width. A tagged width wins; otherwise a typical width for the class. Either
-    // way never thinner than 1.5 samples, or than ~0.8 mm on the print — the narrowest water a
-    // 0.4 mm nozzle lays down reliably — so a river stays one continuous line, not dashes.
-    const midLat = (s + n) / 2 * Math.PI / 180;
-    const geoWm = (e - w) * Math.cos(midLat) * 111320, geoHm = (n - s) * 111320;
-    const mPerPx = geoWm / resolution;
-    const printMm = parseFloat(document.getElementById('print-size')?.value) || 150;
-    const minM = 0.8 / (printMm / Math.max(geoWm, geoHm));
-    const widthPx = tags => {
-      const t = parseFloat(String(tags.width || '').replace(',', '.'));
-      const m = isFinite(t) && t > 0 && t < 5000 ? t : (tags.waterway === 'canal' ? 10 : 15);
-      return Math.max(1.5, Math.max(m, minM) / mPerPx);
-    };
+    const lineW = this._lineWidthPx({ s, w, n, e }, resolution);
+    const widthPx = tags => lineW(parseFloat(String(tags.width || '').replace(',', '.')), tags.waterway);
 
     const elements = data.elements || [];
     showLoading(`Rasterizing ${elements.length} water features…`);
@@ -6146,8 +6910,12 @@ const MeshGen = {
     const SEA_EPS_M = 0.5;
     // A project datum above sea level lifts ocean up to the datum before this runs (see
     // _buildMeshForBounds), so the ocean is recorded beforehand in elevData.seaMask.
-    const seaMask = elevData.seaMask || null;
-    const atSeaLevel = i => origData[i] <= SEA_EPS_M || !!(seaMask && seaMask[i]);
+    // With the map's ocean polygons (elevData.oceanMask) the sea is exactly those; the 0.5 m
+    // threshold is only the fallback when they could not be fetched.
+    const seaMask = elevData.seaMask || null, oceanMask = elevData.oceanMask || null;
+    const atSeaLevel = oceanMask
+      ? i => !!oceanMask[i]
+      : i => origData[i] <= SEA_EPS_M || !!(seaMask && seaMask[i]);
 
     // Note this stays a bare threshold rather than a flood fill from the selection
     // edge. A fill would be the principled way to tell ocean from an inland basin
@@ -11717,6 +12485,16 @@ const UI = {
 
     const [elevationData, water, colorImage, buildings, lcWaterMask, engrave] =
       await Promise.all([elevP, waterP, colorP, bldP, lcWaterP, bndP]);
+    // Sea from the map's ocean polygons. Terrarium fills the ocean with 2.5 km ETOPO1
+    // bathymetry, so the 0.5 m contour MeshGen otherwise uses traces the seam between the
+    // fine land DEM and that coarse grid rather than the shore. With the polygons, the shore
+    // is the map's, and sea pixels the DEM put above sea level are brought down to it.
+    elevationData.oceanMask = null;
+    if (water && water.oceanMask && water.oceanMask.length === elevationData.data.length) {
+      const d = elevationData.data, om = water.oceanMask;
+      for (let i = 0; i < d.length; i++) if (om[i] && d[i] > 0) d[i] = 0;
+      elevationData.oceanMask = om;
+    }
     // Series datum: ground below the series' base elevation can't print under a shared datum, so
     // it is held at the datum and counted for the drift report.
     State.projectBelow = null;
@@ -14093,6 +14871,7 @@ function initApp() {
   Project.init();        // after restore: an open project re-applies and locks its settings
   if (new URLSearchParams(location.search).has('bench')) setTimeout(() => Bench.open(), 400);
   Inspector.init();
+  Docs.initTips();
   Workspace.init();
 
   // Slider fills: paint the accent fill by setting --pct from the value (WebKit needs it;
@@ -14191,7 +14970,8 @@ function initApp() {
     if (e.key !== 'Escape') return;
     const paint = document.getElementById('paint-modal');
     const poster = document.getElementById('poster-overlay');
-    if (Intro.isOpen()) Intro.close();
+    if (Docs.isOpen()) Docs.close();
+    else if (Intro.isOpen()) Intro.close();
     else if (ExportDialog.isOpen()) ExportDialog.close();
     else if (paint && paint.style.display !== 'none' && paint.style.display !== '') Paint.close();
     else if (poster && poster.style.display !== 'none' && poster.style.display !== '') Poster.close();

@@ -52,7 +52,9 @@ Rough pipeline order:
    matches the selection; caps Print size at 220 mm and feeds frame/poster titles + filenames).
 3. **Fetching**: `Elevation` (AWS Terrarium PNG tiles → Float32 heightmap; `terrainZoomForBounds`
    picks z11–z15 by selection span), `Satellite` (basemap RGB extraction), `Landcover`
-   (Esri/Impact Observatory Sentinel-2 LULC), `WaterDetection`, `Buildings` (OSM), `Gpx`, `Boundaries`.
+   (Esri/Impact Observatory Sentinel-2 LULC), `WaterDetection` (OSM vector tiles via `MVT`:
+   VersaTiles, then OpenFreeMap, then Overpass; tiles also supply `oceanMask`, which replaces
+   the 0.5 m sea-level threshold in MeshGen), `Buildings` (OSM), `Gpx`, `Boundaries`.
    All map tiles load through `loadTileImage` (retry + backoff). All Overpass queries go through
    `Boundaries._overpass` (mirror fallback, max 2 concurrent). `UI._buildMeshForBounds` starts
    every layer fetch concurrently; Overpass water detection is usually the slowest by far.
@@ -73,6 +75,13 @@ sees form controls only as `{value, checked, type}` by id, State only for the fi
 State field or writing one back, add it to those lists; anything else page-only (canvas,
 layout, other DOM) must be resolved before the call. A failed job falls back to the main
 thread with a console warning; `?noworker` forces the main thread for comparison.
+
+**`DOCS`** (just above `Intro`) is the documentation for every setting: one entry per setting or
+family, keyed by control ids. It drives the hover tooltips (`Docs.initTips` tags each control and
+its label with `data-doc` and drops the native `title`) and the Docs view (defaults and ranges are
+read live from the controls). When you add, rename or change a setting, update its entry; in the
+console, every id from `Inspector._fields(document.getElementById('side-panel'))` should resolve
+via `Docs.forControl(id)`.
 
 The core invariant is **print-ready is the bar**: `MeshGen` output must load into a slicer without
 repair, floating objects, or color gaps. Anything touching mesh topology, base thickness, band
