@@ -11103,6 +11103,150 @@ const Preview = {
 //  UI MODULE
 // ═══════════════════════════════════════════════
 
+// ═══════════════════════════════════════════════
+//  MESH WORKER  (model generation off the main thread)
+// ═══════════════════════════════════════════════
+//
+// MeshGen.generate is ~90 % of a generate (6.9 s of 7.8 s at 512 samples, measured), and it
+// used to block the page: no repaint, no working Cancel. It now runs in a Web Worker built
+// from this page's own script, so worker and page always run the same code.
+//
+// The worker has no DOM. Each job carries what MeshGen reads from the page:
+//   • every input/select/textarea value by id (document.getElementById is shimmed to these)
+//   • the State fields it reads (STATE_IN) and the band config, resolved on the page
+//   • the open project (Project.lockFor reads it)
+// and returns the mesh (typed arrays transferred, not copied) plus the State fields MeshGen
+// writes (STATE_OUT) and any toasts it raised. Cancel terminates the worker outright.
+// If a worker can't start or a job fails for any reason but cancel, that generate falls back
+// to the main thread, so the worker can only ever make things faster, never break them.
+// Add ?noworker to the URL to force the main thread (for comparison).
+
+const MeshWorker = {
+  STATE_IN: ['boundaryPoly', 'colorOverride', 'engraveBoundaries', 'gpxTrack', 'marginModelPx', 'selectionShape', 'slicAnchor', 'slicIters', 'waterOverride'],
+  STATE_OUT: ['advNames', 'colorCapture', 'projectReport'],
+  _w: null, _ready: null, _broken: false, _seq: 0, _pending: new Map(),
+  last: null,   // 'worker' | 'main' — where the last generate ran (for the bench and debugging)
+
+  usable() { return typeof Worker !== 'undefined' && !this._broken && !/[?&]noworker\b/.test(location.search); },
+
+  _source() {
+    const s = [...document.scripts].find(x => !x.src && x.textContent.includes('const MeshWorker = {'));
+    return s ? s.textContent : null;
+  },
+
+  _start() {
+    if (this._ready) return this._ready;
+    const src = this._source();
+    if (!src) { this._broken = true; return Promise.reject(new Error('page script not found')); }
+    const prelude = `
+var window = self;
+var __els = {}, __toasts = [];
+var document = {
+  getElementById: id => __els[id] || null, addEventListener() {}, removeEventListener() {},
+  querySelector() { return null; }, querySelectorAll() { return []; },
+  createElement() { return { getContext() { return null; }, style: {}, classList: { add() {}, remove() {}, toggle() {} }, appendChild() {}, setAttribute() {} }; },
+  body: { classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, appendChild() {} },
+  documentElement: { style: { setProperty() {} }, classList: { add() {}, remove() {} } },
+  fonts: { ready: Promise.resolve() }, readyState: 'loading', scripts: [],
+};
+var localStorage = { _d: {}, getItem(k) { return k in this._d ? this._d[k] : null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
+var getComputedStyle = () => ({ getPropertyValue: () => '' });
+var requestAnimationFrame = f => setTimeout(f, 0);
+var matchMedia = () => ({ matches: false, addEventListener() {} });
+var history = { replaceState() {} };
+`;
+    const tail = `
+;(() => {
+  toast = (m, o) => { __toasts.push([String(m), o]); };
+  const views = (o, out, depth) => {
+    if (!o || depth > 3) return;
+    if (ArrayBuffer.isView(o)) { out.add(o.buffer); return; }
+    if (typeof o === 'object') for (const k in o) views(o[k], out, depth + 1);
+  };
+  self.onmessage = e => {
+    const { id, args, els, state, cfg, cfgRaw, project, lcLatest } = e.data;
+    __els = els; __toasts = [];
+    Object.assign(State, state);
+    getBandConfig = () => cfg;
+    getBandConfigRaw = () => cfgRaw;
+    Project.active = project; Project._lcLatest = lcLatest;
+    try {
+      const result = MeshGen.generate(...args);
+      const out = {};
+      for (const k of ${JSON.stringify(this.STATE_OUT)}) out[k] = State[k];
+      const bufs = new Set(); views(result, bufs, 0);
+      self.postMessage({ id, ok: true, result, state: out, toasts: __toasts }, [...bufs]);
+    } catch (err) {
+      self.postMessage({ id, ok: false, error: String((err && err.stack) || err) });
+    }
+  };
+  self.postMessage({ ready: true });
+})();
+`;
+    const url = URL.createObjectURL(new Blob([prelude, src, tail], { type: 'text/javascript' }));
+    this._ready = new Promise((resolve, reject) => {
+      let w;
+      try { w = new Worker(url); } catch (e) { this._broken = true; reject(e); return; }
+      const t = setTimeout(() => { this._broken = true; w.terminate(); reject(new Error('worker start timed out')); }, 15000);
+      w.onmessage = e => {
+        if (e.data && e.data.ready) { clearTimeout(t); this._w = w; URL.revokeObjectURL(url); resolve(w); return; }
+        const job = this._pending.get(e.data.id);
+        if (job) { this._pending.delete(e.data.id); job(e.data); }
+      };
+      w.onerror = e => {
+        e.preventDefault && e.preventDefault();
+        clearTimeout(t);
+        if (!this._w) { this._broken = true; reject(new Error(e.message || 'worker failed to load')); return; }
+        for (const [, job] of this._pending) job({ ok: false, error: e.message || 'worker error' });
+        this._pending.clear(); this._kill();
+      };
+    });
+    return this._ready;
+  },
+  _kill() { if (this._w) this._w.terminate(); this._w = null; this._ready = null; },
+
+  // Everything MeshGen reads from the page, as plain data.
+  _job(args) {
+    const els = {};
+    document.querySelectorAll('input[id], select[id], textarea[id]').forEach(el => {
+      els[el.id] = { id: el.id, value: el.value, checked: el.checked, type: el.type };
+    });
+    const state = {};
+    for (const k of this.STATE_IN) state[k] = State[k];
+    let p = Project.active ? JSON.parse(JSON.stringify(Project.active)) : null;
+    if (p) p.models = [];
+    return { args, els, state, cfg: getBandConfig(), cfgRaw: getBandConfigRaw(), project: p, lcLatest: Project._lcLatest || null };
+  },
+  _apply(msg) {
+    for (const k of this.STATE_OUT) State[k] = msg.state[k];
+    for (const [m, o] of msg.toasts || []) toast(m, o);
+    return msg.result;
+  },
+
+  async generate(args, signal) {
+    const direct = () => { this.last = 'main'; return MeshGen.generate(...args); };
+    if (!this.usable()) return direct();
+    let w;
+    try { w = await this._start(); }
+    catch (e) { console.warn('Mesh worker unavailable, generating on the page:', e); return direct(); }
+    if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const id = ++this._seq;
+    let job;
+    try { job = this._job(args); }
+    catch (e) { console.warn('Mesh worker: could not package the job, generating on the page:', e); return direct(); }
+    const msg = await new Promise((resolve, reject) => {
+      const onAbort = () => { this._pending.delete(id); this._kill(); reject(new DOMException('Aborted', 'AbortError')); };
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      this._pending.set(id, m => { if (signal) signal.removeEventListener('abort', onAbort); resolve(m); });
+      try { w.postMessage({ id, ...job }); }
+      catch (e) { this._pending.delete(id); if (signal) signal.removeEventListener('abort', onAbort); resolve({ ok: false, error: String(e) }); }
+    });
+    if (!msg.ok) { console.warn('Mesh worker job failed, generating on the page:', msg.error); return direct(); }
+    this.last = 'worker';
+    return this._apply(msg);
+  },
+};
+
 const UI = {
   // The bench has two whole-screen states — "nothing selected yet" and "no mesh yet" — and
   // both are carried as body classes so the empty copy, the disabled top-bar actions and
@@ -11440,7 +11584,7 @@ const UI = {
     chk();
     showLoading('Generating mesh…');
     await new Promise(r => setTimeout(r, 50));
-    const rawMesh = MeshGen.generate(elevationData, lakeMask, lakeElevMap, colorImage, buildings, lcWaterMask, tileScale, genOpts);
+    const rawMesh = await MeshWorker.generate([elevationData, lakeMask, lakeElevMap, colorImage, buildings, lcWaterMask, tileScale, genOpts], signal);
     if (genOpts.colorOnly) return { colorOnly: rawMesh.pixelBands };
 
     chk();

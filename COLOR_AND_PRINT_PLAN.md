@@ -292,7 +292,11 @@ part lands on filament 1 and has to be reassigned by hand.
 
 **Verified 2026-12-20:** the slot map TerraPrint writes (`Metadata/model_settings.config`, one
 `part` per band with `extruder` = slot) opens in Bambu Studio with every colour on its assigned
-slot. **Built 2026-12-20, awaiting a Studio test:** "Include print settings" writes
+slot. **Verified in Studio 2026-12-20:** the project settings load: slot colours correct, purge
+settings present, Arachne wall generator carried over. Not yet confirmed: layer height, prime
+tower position, and Basic/Generic profile names.
+
+**Built 2026-12-20:** "Include print settings" writes
 `project_settings.config` from the user's own P1S project (Wild Rogue): per-slot filament
 profiles by spool line (Matte, PolyTerra; Basic and Generic use Studio's stock names, unseen),
 spool colours, flush volumes from Studio's colour formula (validated exactly against the
@@ -501,3 +505,15 @@ Asked plainly: what would I change if writing this from scratch today?
 3. **Your filament inventory**: brand, line and colour name, even as a rough list.
 4. **Your two or three best prints so far**: the tile (a permalink), colour mode and settings, plus a
    photo. These anchor what "incredible" means, so the bench and the profile reproduce them first.
+
+
+## Swap-aware region reshaping: measured, not built (2026-12-20)
+
+Recolouring small, edge-of-range patches to a neighbour colour, to shorten each colour's
+height range, saves nothing measurable within an accuracy guard. On Rainier, Diamond Lake,
+Hood, Grand Canyon and the Palouse, no patch under 25 mm² (1 % of the area) shortened any
+colour's range by even 4 layers. Swaps are set by where each colour broadly lives: 99 % of a
+colour's area spans 85–95 % of its full height range. Removing them meant recolouring large
+areas (Rainier: 4.3 % of the surface, ΔE ≈ 45, for 51 g), which is an accuracy loss. Thinner
+caps barely help either (Rainier: 1205 swaps at 2.5 mm, 1157 at 0.6 mm). The real levers stay
+what's built: fewer colours (palette solving), flush into infill, and fewer layers.

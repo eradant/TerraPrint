@@ -60,11 +60,19 @@ Rough pipeline order:
    `classifyLandcover`, band config helpers (`getBandConfig`, `ADV_DEFAULT_COLORS`,
    `winterizeBands`, `applyFramePreset`).
 5. **Mesh + export**: `MeshGen` (elevation grid → watertight per-band meshes with base, walls,
-   optional stepping/tiling/frames), `MeshRepair`, `STLExport` (single-color single-object),
+   optional stepping/tiling/frames; runs in a Web Worker via `MeshWorker`, see below), `MeshRepair`, `STLExport` (single-color single-object),
    `ThreeMFExport` (multi-color multi-object with per-band color overlap governed by
    `COLOR_OVERLAP_MM` / `CAP_BASE_OVERLAP_MM`).
 6. **UI + preview**: `Preview` (three.js scene), `UI` (panel wiring, generate/export handlers),
    `Paint` (water paint + color-correct modal), `Advanced` (per-band elevation thresholds).
+
+**`MeshWorker`** runs `MeshGen.generate` in a Web Worker built from the page's own inline
+script, so the page stays responsive and Cancel terminates the job. The worker has no DOM: it
+sees form controls only as `{value, checked, type}` by id, State only for the fields in
+`MeshWorker.STATE_IN`, and hands back only `STATE_OUT`. When `MeshGen` starts reading another
+State field or writing one back, add it to those lists; anything else page-only (canvas,
+layout, other DOM) must be resolved before the call. A failed job falls back to the main
+thread with a console warning; `?noworker` forces the main thread for comparison.
 
 The core invariant is **print-ready is the bar**: `MeshGen` output must load into a slicer without
 repair, floating objects, or color gaps. Anything touching mesh topology, base thickness, band
