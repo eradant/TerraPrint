@@ -55,7 +55,9 @@ Rough pipeline order:
    (Esri/Impact Observatory Sentinel-2 LULC), `WaterDetection` (OSM vector tiles via `MVT`:
    VersaTiles, then OpenFreeMap, then Overpass; tiles also supply `oceanMask`, which replaces
    the 0.5 m sea-level threshold in MeshGen; `riverSurface` then gives mapped rivers a
-   downhill-only surface recessed `#river-recess` layers, on the grid before MeshGen), `Buildings` (OSM), `Gpx`, `Boundaries`.
+   downhill-only surface recessed `#river-recess` layers, on the grid before MeshGen),
+   `Bathymetry` (drained lakes: floor surveys cut into Terrarium tiles under `docs/bathy/` by
+   `tools/bathy_tiles.py`, listed in `docs/bathy/index.json`, spliced in before the series datum), `Buildings` (OSM), `Gpx`, `Boundaries`.
    All map tiles load through `loadTileImage` (retry + backoff). All Overpass queries go through
    `Boundaries._overpass` (mirror fallback, max 2 concurrent). `UI._buildMeshForBounds` starts
    every layer fetch concurrently; Overpass water detection is usually the slowest by far.

@@ -1,0 +1,20 @@
+{
+  "lakes": [
+    {
+      "id": "crater-lake",
+      "name": "Crater Lake",
+      "surface": 1882.6,
+      "credit": "USGS DDS-72: 2000 multibeam survey of Crater Lake",
+      "bounds": [
+        -122.165551,
+        42.904016,
+        -122.049836,
+        42.979409
+      ],
+      "zmin": 10,
+      "zmax": 14,
+      "floorMin": 1289.1,
+      "floorMax": 1881.0
+    }
+  ]
+}
