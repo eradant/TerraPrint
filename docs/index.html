@@ -1945,6 +1945,15 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
           <span class="pv"><span id="water-slope-val">6°</span></span>
           <div class="cap">steeper than this is treated as land, not river</div>
         </div>
+        <div class="input-group" data-k="river channel recess carve layers banks">
+          <label for="river-recess">River channel <span class="hint">rivers sit this far below their banks</span></label>
+          <select id="river-recess" onchange="UI.markStale()">
+            <option value="0">Off — follow the terrain</option>
+            <option value="1">1 layer</option>
+            <option value="2" selected>2 layers</option>
+            <option value="3">3 layers</option>
+          </select>
+        </div>
         <button class="btn btn-sm btn-block" onclick="Paint.open()">Paint water mask…</button>
       </div>
     </section>
@@ -3222,11 +3231,18 @@ const DOCS = [
       s: 'Colors sea, lakes and rivers as water, from OpenStreetMap map tiles plus 10 m land cover.',
       d: [
         'The outline comes from OpenStreetMap vector tiles (VersaTiles, with OpenFreeMap as the fallback, and the Overpass API if both fail): the sea as drawn polygons, lake and river areas, and river and canal lines. Land-cover water adds what the map lacks, but only on gentle ground (Max slope).',
-        'Lakes are levelled to one surface; rivers follow the terrain downhill. Rivers drawn only as a line are printed at least ~0.8 mm wide so they stay continuous; streams are left out, since at print scale most would be wider than the stream. Paint mode can add or remove water by hand.',
+        'The coast is the map\'s coastline. Beaches, sand and offshore rocks stay land, and shore the map calls land is never printed below sea level, even where the elevation data carries ocean depths onto it. Tidal flats print as sea: the coastline is drawn at high tide, and neither tile service tells flats apart from other wetland.',
+        'Lakes are levelled to one surface. Rivers get a surface that only runs downhill (see River channel). Rivers drawn only as a line are printed at least ~0.8 mm wide so they stay continuous; streams are left out, since at print scale most would be wider than the stream. Paint mode can add or remove water by hand.',
       ] },
     { key: 'water-depth', ids: ['water-depth'], t: 'Depth',
       s: 'In elevation color modes, how deep the water color goes below the surface, in mm.',
       d: [ 'The water surface stays where the terrain is; the land under it is lowered by this much and filled with the water color. From above it looks the same at any depth; 1–2 mm is plenty. Photo modes use Color depth instead.' ] },
+    { key: 'river-recess', ids: ['river-recess'], t: 'River channel',
+      s: 'Sets rivers into a flat channel a few print layers below their banks, with a water surface that only ever runs downhill.',
+      d: [
+        'Elevation data along a river is noisy: bank pixels get mixed in, so a river that follows the data prints as a lumpy ribbon that climbs and falls and paints blue up the canyon walls. With the channel on, each river gets a smooth surface taken from the middle of its own pixels, cut through any bumps so it never rises downstream, and set the chosen number of layers below the banks (at your Output layer height). Where a river meets the sea it is held at sea level.',
+        'A recessed river reads as a channel and its color sits on its own layers. In a canyon, the river\'s minimum printable width (~0.8 mm) can reach the foot of the walls; those pixels become channel floor too. Off leaves rivers exactly on the terrain, as before.',
+      ] },
     { key: 'water-slope', ids: ['water-slope'], t: 'Max slope',
       s: 'Land-cover water on ground steeper than this is ignored, which keeps hillside shadows from turning blue. Map water is exempt.',
       d: [ 'Satellite land cover sometimes reads deep shadow as water. Real water lies flat, so water it finds on steep ground is dropped. Water drawn on the map is always kept.' ] },
@@ -5014,7 +5030,11 @@ const WaterDetection = {
   async detect(bounds, resolution) {
     try {
       showLoading('Reading map water…');
-      return await this.tileDetect(bounds, resolution);
+      // A stalled tile server must never hold up the model: give up after 45 s and fall back.
+      let timer;
+      const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('map water tiles timed out')), 45000); });
+      try { return await Promise.race([this.tileDetect(bounds, resolution), limit]); }
+      finally { clearTimeout(timer); }
     } catch (e) {
       console.warn('Map water tiles unavailable, trying Overpass:', e);
     }
@@ -5037,16 +5057,18 @@ const WaterDetection = {
   // `kind` normalises a feature to ocean / still / flow / line / null.
   TILE_SOURCES: [
     { name: 'VersaTiles', url: async () => 'https://tiles.versatiles.org/tiles/osm/{z}/{x}/{y}',
-      layers: ['ocean', 'water_polygons', 'water_lines'],
+      layers: ['ocean', 'water_polygons', 'water_lines', 'land'],
       kind: (layer, p) => {
         if (layer === 'ocean') return 'ocean';
+        if (layer === 'land') return ['beach', 'sand', 'shingle', 'bare_rock'].includes(p.kind) ? 'shore' : null;
         if (layer === 'water_polygons') return ['river', 'canal', 'ditch', 'stream', 'drain'].includes(p.kind) ? 'flow' : 'still';
         if (layer === 'water_lines') return (p.kind === 'river' || p.kind === 'canal') && !p.tunnel ? 'line' : null;
         return null;
       } },
-    { name: 'OpenFreeMap', url: async () => (await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0],
-      layers: ['water', 'waterway'],
+    { name: 'OpenFreeMap', url: async () => (await (await fetch('https://tiles.openfreemap.org/planet', { signal: AbortSignal.timeout(10000) })).json()).tiles[0],
+      layers: ['water', 'waterway', 'landcover'],
       kind: (layer, p) => {
+        if (layer === 'landcover') return p.class === 'sand' || p.class === 'rock' ? 'shore' : null;
         if (layer === 'water') {
           if (p.class === 'ocean') return 'ocean';
           if (p.class === 'swimming_pool') return null;
@@ -5074,8 +5096,7 @@ const WaterDetection = {
     }
   },
 
-  async _fetchTile(url) {
-    if (this._tileCache.has(url)) return this._tileCache.get(url);
+  async _fetchTile(url) {          // raw bytes; tileDetect caches the decoded layers
     let lastErr = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -5126,7 +5147,7 @@ const WaterDetection = {
 
   _rasterTiles(decoded, tiles, src, b, resolution) {
     const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = resolution; const cx = cv.getContext('2d'); cx.fillStyle = cx.strokeStyle = 'white'; return cx; };
-    const still = mk(), flow = mk(), ocean = mk();
+    const still = mk(), flow = mk(), ocean = mk(), shore = mk();
     const lngToX = lng => (lng - b.w) / (b.e - b.w) * resolution;
     const latToY = lat => (b.n - lat) / (b.n - b.s) * resolution;
     const lineW = this._lineWidthPx(b, resolution);
@@ -5144,7 +5165,7 @@ const WaterDetection = {
         for (const f of L.features) {
           const kind = src.kind(layer, f.props || {});
           if (!kind || !f.rings.length) continue;
-          const ctx = kind === 'ocean' ? ocean : kind === 'still' ? still : flow;
+          const ctx = kind === 'ocean' ? ocean : kind === 'shore' ? shore : kind === 'still' ? still : flow;
           ctx.save();
           ctx.beginPath(); ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0); ctx.clip();
           ctx.beginPath();
@@ -5159,15 +5180,19 @@ const WaterDetection = {
     const sd = still.getImageData(0, 0, resolution, resolution).data;
     const fd = flow.getImageData(0, 0, resolution, resolution).data;
     const od = ocean.getImageData(0, 0, resolution, resolution).data;
+    const hd = shore.getImageData(0, 0, resolution, resolution).data;
     const lakeMask = new Uint8Array(resolution * resolution), flattenMask = new Uint8Array(resolution * resolution);
-    const oceanMask = new Uint8Array(resolution * resolution);
+    const oceanMask = new Uint8Array(resolution * resolution), shoreMask = new Uint8Array(resolution * resolution);
     for (let i = 0; i < lakeMask.length; i++) {
+      if (hd[i*4] > 128) shoreMask[i] = 1;
       const st = sd[i*4] > 128, fl = fd[i*4] > 128;
       if (st || fl) lakeMask[i] = 1;
       if (st) flattenMask[i] = 1;
-      if (od[i*4] > 128) oceanMask[i] = 1;
+      // Beaches, sand, shingle and bare rock (sea stacks) are land even where the coastline
+      // polygon runs outside them; 0.2–0.5% of an Oregon coast quad.
+      if (od[i*4] > 128 && !(hd[i*4] > 128)) oceanMask[i] = 1;
     }
-    return { lakeMask, flattenMask, oceanMask };
+    return { lakeMask, flattenMask, oceanMask, shoreMask };
   },
 
   // Centreline width in grid pixels: a tagged width (metres) wins, otherwise a typical river
@@ -5337,6 +5362,91 @@ const WaterDetection = {
   // The surface elevation is the median over the component — robust against DEM
   // outliers. NO basin expansion: only the actual OSM footprint is touched, so a
   // lake never floods the surrounding terrain that sits below its surface.
+  // Rivers: a smooth water surface that only ever runs downhill, recessed below the banks.
+  // The DEM along a river is noisy — bank pixels mixed in by resampling, the odd spike — so a
+  // river that simply follows it prints as a lumpy blue ribbon that climbs and falls. For each
+  // connected river:
+  //   1. a robust surface: the median of the river pixels within 2 samples, which drops the
+  //      bank pixels a narrow river is mostly made of;
+  //   2. the outlet: the lowest pixel where the river leaves the area or meets sea or a lake;
+  //   3. a breadth-first walk from the outlet, so every pixel has a downstream neighbour;
+  //   4. a running minimum passed downstream, so no pixel is higher than any pixel upstream of
+  //      it (bumps are cut through rather than ponded behind, as hydro-enforcement does);
+  //   5. the river set flat across at that surface, `recessM` below it, and never below sea
+  //      level where it reaches the sea.
+  // Lakes (flattenMask) and sea are left to their own handling. Mutates elevData.data;
+  // returns stats for checking.
+  riverSurface(elevData, flowMask, oceanMask, stillMask, recessM) {
+    const d = elevData.data, W = elevData.width, H = elevData.height, n = d.length;
+    const flow = new Uint8Array(n);
+    let any = false;
+    for (let i = 0; i < n; i++) if (flowMask[i] && !(oceanMask && oceanMask[i]) && !(stillMask && stillMask[i])) { flow[i] = 1; any = true; }
+    if (!any) return null;
+    // 1. median of river pixels in a 5×5 window
+    const robust = new Float32Array(n), buf = new Float32Array(25);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (!flow[i]) continue;
+      let k = 0;
+      for (let dy = -2; dy <= 2; dy++) { const yy = y + dy; if (yy < 0 || yy >= H) continue;
+        for (let dx = -2; dx <= 2; dx++) { const xx = x + dx; if (xx < 0 || xx >= W) continue;
+          const j = yy * W + xx; if (flow[j]) buf[k++] = d[j]; } }
+      const a = buf.subarray(0, k).sort();
+      robust[i] = a[k >> 1];
+    }
+    const seen = new Uint8Array(n), order = new Int32Array(n), parent = new Int32Array(n).fill(-1);
+    const nb8 = (i, f) => {
+      const x = i % W, y = (i / W) | 0;
+      for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= H) continue;
+        for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx; if (xx < 0 || xx >= W) continue; f(yy * W + xx); } }
+    };
+    const stats = { rivers: 0, pixels: 0, meanCutM: 0, maxCutM: 0, maxRaiseM: 0 };
+    let cutSum = 0;
+    for (let s0 = 0; s0 < n; s0++) {
+      if (!flow[s0] || seen[s0]) continue;
+      // the component
+      const comp = [s0]; seen[s0] = 1;
+      for (let h = 0; h < comp.length; h++) nb8(comp[h], j => { if (flow[j] && !seen[j]) { seen[j] = 1; comp.push(j); } });
+      if (comp.length < 3) { for (const i of comp) seen[i] = 2; continue; }
+      // 2. outlet
+      let out = -1, outAny = comp[0], touchesSea = false;
+      for (const i of comp) {
+        const x = i % W, y = (i / W) | 0;
+        let edge = x === 0 || y === 0 || x === W - 1 || y === H - 1;
+        nb8(i, j => {
+          if (oceanMask && oceanMask[j]) { edge = true; touchesSea = true; }
+          else if (stillMask && stillMask[j]) edge = true;
+        });
+        if (edge && (out < 0 || robust[i] < robust[out])) out = i;
+        if (robust[i] < robust[outAny]) outAny = i;
+      }
+      if (out < 0) out = outAny;
+      // 3. walk upstream from the outlet
+      let qt = 0; order[qt++] = out; seen[out] = 3;
+      for (let h = 0; h < qt; h++) { const i = order[h]; nb8(i, j => { if (flow[j] && seen[j] === 1) { seen[j] = 3; parent[j] = i; order[qt++] = j; } }); }
+      // 4. running minimum downstream: upstream pixels first, each pulls its parent down to it
+      const surf = new Map();
+      for (let h = 0; h < qt; h++) surf.set(order[h], robust[order[h]]);
+      for (let h = qt - 1; h > 0; h--) {
+        const i = order[h], p = parent[i];
+        if (surf.get(i) < surf.get(p)) surf.set(p, surf.get(i));
+      }
+      // 5. apply
+      for (let h = 0; h < qt; h++) {
+        const i = order[h];
+        let z = surf.get(i) - recessM;
+        if (touchesSea) z = Math.max(z, 0);
+        const cut = d[i] - z;
+        if (cut > 0) { cutSum += cut; if (cut > stats.maxCutM) stats.maxCutM = cut; }
+        else if (-cut > stats.maxRaiseM) stats.maxRaiseM = -cut;
+        d[i] = z;
+      }
+      stats.rivers++; stats.pixels += qt;
+    }
+    stats.meanCutM = stats.pixels ? cutSum / stats.pixels : 0;
+    return stats;
+  },
+
   flattenLakes(elevData, lakeMask) {
     if (!lakeMask) return new Float32Array(elevData.data.length);
     const origData = elevData.data;
@@ -6894,8 +7004,11 @@ const MeshGen = {
     // shadows from reading as water. (Mapped water used to be gated too, because unjoined
     // multipolygon members were filled as wide chords across hillsides; with the rings joined
     // the outlines are right, and gating them cut narrow rivers in valleys into dashes.)
+    // Land cover reads wet sand and surf as water, and a beach is flat enough to pass the slope
+    // gate, so the map's beach / sand / rock areas veto it (never the map's own water).
     const mappedWater = i => !!(lakeMask && lakeMask[i]);
-    const stillSeed = i => mappedWater(i) || !!(lcWaterMask && lcWaterMask[i]);
+    const shoreMask = elevData.shoreMask || null;
+    const stillSeed = i => mappedWater(i) || (!!(lcWaterMask && lcWaterMask[i]) && !(shoreMask && shoreMask[i]));
 
     // Sea level, with a tolerance. Terrarium codes open ocean as EXACTLY 0, but its
     // tile pyramid is resampled, so coastal and shallow-shelf pixels dither around 0
@@ -12489,12 +12602,36 @@ const UI = {
     // bathymetry, so the 0.5 m contour MeshGen otherwise uses traces the seam between the
     // fine land DEM and that coarse grid rather than the shore. With the polygons, the shore
     // is the map's, and sea pixels the DEM put above sea level are brought down to it.
-    elevationData.oceanMask = null;
+    elevationData.oceanMask = null; elevationData.shoreMask = null;
     if (water && water.oceanMask && water.oceanMask.length === elevationData.data.length) {
       const d = elevationData.data, om = water.oceanMask;
       for (let i = 0; i < d.length; i++) if (om[i] && d[i] > 0) d[i] = 0;
+      // The same seam runs the other way: shore the map calls land can carry the coarse
+      // bathymetry (−108 m on the Yachats quad), which would print as a pit millimetres deep
+      // along the beach. Lift every pixel below 0.5 m that is connected to the sea through
+      // other such pixels: land to 0.5 m, mapped water (river mouths, estuaries) to sea level.
+      // Low ground with no path to the sea — a basin, a diked polder behind high ground —
+      // is left as measured.
+      const lm = water.lakeMask, W = resolution, n = d.length;
+      const seen = new Uint8Array(n), q = new Int32Array(n);
+      let qh = 0, qt = 0;
+      for (let i = 0; i < n; i++) if (om[i]) { seen[i] = 1; q[qt++] = i; }
+      while (qh < qt) {
+        const i = q[qh++], x = i % W;
+        // 8-connected: a rasterised coastline is a staircase, so shore pixels often touch the
+        // sea only at a corner.
+        const l = x > 0, r = x < W - 1;
+        const nb = [l ? i - 1 : -1, r ? i + 1 : -1, i - W, i + W,
+                    l ? i - W - 1 : -1, r ? i - W + 1 : -1, l ? i + W - 1 : -1, r ? i + W + 1 : -1];
+        for (const j of nb) {
+          if (j < 0 || j >= n || seen[j] || d[j] >= 0.5) continue;
+          seen[j] = 1; q[qt++] = j;
+          d[j] = lm && lm[j] ? Math.max(d[j], 0) : 0.5;
+        }
+      }
       elevationData.oceanMask = om;
     }
+    elevationData.shoreMask = water && water.shoreMask && water.shoreMask.length === elevationData.data.length ? water.shoreMask : null;
     // Series datum: ground below the series' base elevation can't print under a shared datum, so
     // it is held at the datum and counted for the drift report.
     State.projectBelow = null;
@@ -12521,6 +12658,16 @@ const UI = {
       lakeMask = water.lakeMask;             // all water → coloured as water
       // Flatten only still water; rivers/streams keep following the terrain.
       lakeElevMap = WaterDetection.flattenLakes(elevationData, water.flattenMask);
+      // Rivers: a downhill-only surface, recessed a few print layers below the banks so the
+      // water reads as a channel and its colour sits on its own layers. Layers → metres uses the
+      // same mm-per-metre MeshGen will (or the tile set's shared scale).
+      const layers = parseInt(document.getElementById('river-recess')?.value ?? '2', 10) || 0;
+      const lh = parseFloat(document.getElementById('layer-height')?.value) || 0.2;
+      const b = elevationData.bounds;
+      const spanM = Math.max((b.east - b.west) * Math.cos((b.north + b.south) / 2 * Math.PI / 180), b.north - b.south) * 111320;
+      const elevScale = (tileScale && tileScale.elevScale) ||
+        (parseFloat(document.getElementById('print-size').value) || 150) / spanM * (parseFloat(document.getElementById('vert-exag').value) || 2);
+      State.riverStats = !layers ? null : WaterDetection.riverSurface(elevationData, water.lakeMask, elevationData.oceanMask, water.flattenMask, layers * lh / elevScale);
     }
 
     chk();
