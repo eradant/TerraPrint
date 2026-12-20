@@ -1042,6 +1042,44 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 .dialog-foot { flex: none; padding: 13px 22px; display: flex; align-items: center; gap: 9px; }
 .dialog-foot .foot-note { flex: 1; font-size: 10.5px; color: var(--text-4); }
 
+/* Project card + list. The card sits in the inspector; locked rows below it dim and say why. */
+.proj-row-top { padding: 2px 0 4px; }
+.proj-pick { display: flex; gap: 6px; min-width: 0; }
+.proj-card[hidden] { display: none; }
+.proj-pick select { flex: 1 1 auto; min-width: 0; }
+.proj-card { margin-top: 2px; padding: 10px 11px; border-radius: var(--radius-lg); background: var(--surface-2); display: flex; flex-direction: column; gap: 7px; }
+.proj-card .pc-head { display: flex; align-items: baseline; gap: 8px; }
+.proj-card .pc-name { font: 500 12.5px var(--font-body); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-card .pc-lock { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-bright); }
+.proj-card .pc-meta { font-family: var(--mono); font-size: 10.5px; line-height: 1.5; color: var(--text-4); }
+.proj-card .pc-sw { display: flex; gap: 3px; }
+.proj-card .pc-sw span { flex: 1; height: 10px; }
+.proj-card .pc-line { font-size: 11px; line-height: 1.4; color: var(--text-3); }
+.proj-card .pc-line.warn { color: var(--warn, #E0B35A); }
+.proj-card .pc-actions { display: flex; gap: 6px; }
+.is-locked { opacity: 0.5; }
+.is-locked, .is-locked * { cursor: not-allowed !important; }
+.proj-list { display: flex; flex-direction: column; gap: 6px; }
+.proj-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.proj-row.on { box-shadow: inset 0 0 0 1px var(--accent); }
+.proj-row .pr-main { flex: 1; min-width: 0; }
+.proj-row .pr-name { font: 500 12px var(--font-body); color: var(--text); }
+.proj-row .pr-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-4); margin-top: 2px; }
+.proj-row .pr-sw { display: flex; gap: 2px; width: 64px; flex: none; }
+.proj-row .pr-sw span { flex: 1; height: 16px; }
+.proj-new { display: flex; flex-direction: column; gap: 9px; }
+.fil-list { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; margin: 0 -4px; }
+.fil-line { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-4); padding: 10px 4px 4px; }
+.fil-row { display: flex; align-items: center; gap: 9px; padding: 4px; border-radius: var(--radius); }
+.fil-row:hover { background: var(--surface-2); }
+.fil-row .fil-name { flex: 1; font-size: 12px; color: var(--text-2); }
+.fil-row .fil-src { font-family: var(--mono); font-size: 10px; color: var(--text-5); }
+.fil-row input[type=color] { width: 26px; height: 20px; padding: 0; border: none; background: none; cursor: pointer; }
+.fil-row .btn { padding: 2px 6px; font-size: 10.5px; }
+.fil-add { display: grid; grid-template-columns: 1fr 1fr 28px auto; gap: 6px; align-items: center; }
+.fil-add input[type=color] { width: 28px; height: 24px; padding: 0; border: none; background: none; }
+#fil-tabs button.on { background: var(--accent-tint); color: var(--text); }
+
 /* Radio rows (export formats) */
 .radio-row {
   display: flex; align-items: center; gap: 10px;
@@ -1075,6 +1113,18 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; box-s
 .exp-rows > div { display: flex; justify-content: space-between; gap: 10px; }
 .exp-rows .er-k { font: 400 11px var(--font-body); color: var(--text-3); }
 .exp-rows .er-v { font-family: var(--mono); font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.led-purge { color: var(--text-4); }
+.slot-list { display: flex; flex-direction: column; gap: 4px; }
+.slot-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 92px; gap: 9px; align-items: center; padding: 5px 9px; border-radius: var(--radius); background: var(--surface-2); }
+.slot-row .sr-sw { width: 16px; height: 16px; }
+.slot-row .sr-name { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-row .sr-g { font-family: var(--mono); font-size: 10.5px; color: var(--text-4); }
+.slot-row select { padding: 3px 6px; font-size: 11.5px; }
+.slicer-tips { margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
+.slicer-tips summary { cursor: pointer; color: var(--text-2); font-size: 11.5px; }
+.slicer-tips p { margin: 6px 0; font-size: 11px; color: var(--text-4); }
+.slicer-tips ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
+.slicer-tips b { font-weight: 500; color: var(--text-2); }
 .filament-bar { display: flex; height: 8px; border-radius: 3px; overflow: hidden; margin-top: 3px; }
 .filament-bar span { min-width: 2px; }
 
@@ -1435,6 +1485,7 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
   <!-- ─── Rail: one icon per settings group. Picking one focuses the inspector on it. ─── -->
   <nav id="rail" aria-label="Setting groups">
     <button type="button" class="rail-btn active" data-g="all" onclick="Inspector.focus('all')" title="All settings" aria-label="All settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button type="button" class="rail-btn" data-g="project" onclick="Inspector.focus('project')" title="Project" aria-label="Project"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3z"/></svg></button>
     <button type="button" class="rail-btn" data-g="area" onclick="Inspector.focus('area')" title="Area" aria-label="Area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6"/></svg></button>
     <button type="button" class="rail-btn" data-g="terrain" onclick="Inspector.focus('terrain')" title="Terrain" aria-label="Terrain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 9l4 6 3-4 5 8z"/></svg></button>
     <button type="button" class="rail-btn" data-g="color" onclick="Inspector.focus('color')" title="Color" aria-label="Color"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/></svg></button>
@@ -1452,6 +1503,25 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       <input type="text" id="insp-filter" data-nosave placeholder="Filter settings — e.g. depth, snow, frame" aria-label="Filter settings" autocomplete="off" spellcheck="false">
     </div>
     <div class="insp-scroll" id="insp-scroll">
+
+    <!-- ── Project ── -->
+    <!-- A project locks the colour model, scale and height base so models printed separately
+         (quads one by one) match. "Free" leaves every setting live, as before. -->
+    <section class="insp-group" id="sec-project" data-g="project">
+      <div class="ig-head"><button type="button" class="ig-toggle" aria-expanded="true"><span class="ig-chev" aria-hidden="true"></span><span class="ig-label">Project</span><span class="ig-sum step-summary" id="sum-project"></span></button><button type="button" class="ig-reset" hidden></button></div>
+      <div class="ig-body section-body">
+        <div class="proj-row-top" data-k="project series lock quads consistency">
+          <div class="proj-pick">
+            <select id="project-select" data-nosave onchange="Project.activate(this.value)" aria-label="Open project">
+              <option value="">Free — nothing locked</option>
+            </select>
+            <button type="button" class="btn btn-sm" onclick="Project.openDialog()" title="New, import or manage projects">Manage</button>
+          </div>
+        </div>
+        <p class="knob-cap" id="project-free-note">Each model derives its own colours and scale. Start a project to keep quads printed separately matching.</p>
+        <div id="project-card" class="proj-card" hidden></div>
+      </div>
+    </section>
 
     <!-- ── Area ── -->
     <section class="insp-group" id="sec-area" data-g="area">
@@ -1540,6 +1610,11 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
             <button type="button" data-count="8" onclick="Tray.setCount('8')">8 · 2 AMS</button>
           </div>
         </div>
+        <div class="prop prop-tgl" data-k="my filaments spools library owned snap">
+          <label for="snap-filaments">Print with my filaments</label>
+          <button type="button" class="btn btn-sm btn-ghost" data-proj-free onclick="Filaments.open()" title="Tick the spools you own"><span id="snap-note">add spools</span></button>
+          <input type="checkbox" id="snap-filaments" onchange="Filaments._changed()">
+        </div>
         <div id="std-colors" data-k="thresholds lowland forest alpine water">
           <div class="threshold-row">
             <span class="swatch" style="background:var(--topo-water)"></span>
@@ -1588,7 +1663,7 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
             </div>
           </div>
         </div>
-        <button class="btn btn-sm btn-block" onclick="Paint.openColor()">Color correct…</button>
+        <button class="btn btn-sm btn-block" data-proj-free onclick="Paint.openColor()">Color correct…</button>
 
         <div class="sub-fold collapsed" id="adv-fold" style="display:none;">
           <div class="sub-fold-head" onclick="UI.toggleSection(this)">Bands &amp; fine-tuning</div>
@@ -2090,7 +2165,24 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
           <label for="filament-cost">Filament <span class="hint">$ per kg</span></label>
           <input type="number" id="filament-cost" value="25" min="0" max="200" step="1">
         </div>
-        <div class="row" data-k="nozzle layer"><span class="row-label">Nozzle · layer</span><span class="row-val">0.4 mm · 0.2 mm</span></div>
+        <div class="input-group" data-k="layer height slicer nozzle swaps purge">
+          <label for="layer-height">Layer height <span class="hint">as you’ll slice it · drives swap and purge estimates</span></label>
+          <select id="layer-height" onchange="UI.refreshEstimate()">
+            <option value="0.08">0.08 mm — fine</option>
+            <option value="0.12">0.12 mm</option>
+            <option value="0.16">0.16 mm</option>
+            <option value="0.2" selected>0.20 mm — standard</option>
+          </select>
+        </div>
+        <div class="input-group" data-k="ams units slots printer">
+          <label for="ams-units">AMS <span class="hint">slots available at export</span></label>
+          <select id="ams-units" onchange="ExportDialog.isOpen() && ExportDialog.renderSlots()">
+            <option value="1" selected>1 unit — 4 slots</option>
+            <option value="2">2 units — 8 slots</option>
+            <option value="3">3 units — 12 slots</option>
+            <option value="4">4 units — 16 slots</option>
+          </select>
+        </div>
         <div class="row" data-k="elevation dataset"><span class="row-label">Elevation data</span><span class="row-val">USGS 3DEP / Terrarium</span></div>
         <div class="btn-row">
           <button class="btn btn-sm" onclick="UI.exportSTL()">Download STL</button>
@@ -2242,6 +2334,80 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
   </div>
 </div>
 
+<!-- ─── Filament library ─── -->
+<div id="filament-modal" class="modal-scrim">
+  <div class="dialog" style="width:min(560px,94vw);">
+    <div class="dialog-head">
+      <div style="flex:1;min-width:0;">
+        <h2>Filament library</h2>
+        <p>Tick the spools you own. With “Print with my filaments” on, each colour band prints as its closest owned spool. Colours are vendor values until you set the colour a spool actually prints.</p>
+      </div>
+      <button type="button" class="icon-btn" onclick="Filaments.close()" aria-label="Close">✕</button>
+    </div>
+    <div class="rule rule-22" aria-hidden="true"></div>
+    <div class="dialog-body" style="gap:10px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="seg" id="fil-tabs" role="group" aria-label="Show">
+          <button type="button" data-f="owned" onclick="Filaments.setFilter('owned')">Owned</button>
+          <button type="button" data-f="all" onclick="Filaments.setFilter('all')">All</button>
+        </div>
+        <input type="text" id="fil-search" data-nosave placeholder="Search — matte, green, PolyTerra" oninput="Filaments.render()" style="flex:1;" autocomplete="off">
+        <span class="note" id="fil-count" style="font-family:var(--mono);font-size:10.5px;color:var(--text-4);"></span>
+      </div>
+      <div id="fil-list" class="fil-list"></div>
+      <div class="fil-add">
+        <input type="text" id="fil-new-name" data-nosave placeholder="Add a spool — name" autocomplete="off">
+        <input type="text" id="fil-new-line" data-nosave placeholder="Brand / line" autocomplete="off">
+        <input type="color" id="fil-new-hex" data-nosave value="#7A8450" aria-label="New spool colour">
+        <button class="btn btn-sm" onclick="Filaments.addCustom()">Add</button>
+      </div>
+    </div>
+    <div class="rule rule-22" aria-hidden="true"></div>
+    <div class="dialog-foot">
+      <span class="foot-note">Tip: print a small chip of each spool and match the picker to it under room light.</span>
+      <button class="btn btn-sm btn-primary" onclick="Filaments.close()">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Projects ─── -->
+<div id="project-modal" class="modal-scrim">
+  <div class="dialog" style="width:min(560px,94vw);">
+    <div class="dialog-head">
+      <div style="flex:1;min-width:0;">
+        <h2>Projects</h2>
+        <p>A project locks colour, scale and height so models printed on different days match at the seams.</p>
+      </div>
+      <button type="button" class="icon-btn" onclick="Project.closeDialog()" aria-label="Close">✕</button>
+    </div>
+    <div class="rule rule-22" aria-hidden="true"></div>
+    <div class="dialog-body">
+      <div class="proj-new">
+        <div class="kicker">New project</div>
+        <div class="input-group" style="margin:0;">
+          <label for="proj-name">Name</label>
+          <input type="text" id="proj-name" data-nosave placeholder="e.g. Three Sisters quads" autocomplete="off">
+        </div>
+        <div class="kicker" style="margin-top:4px;">Lock settings from</div>
+        <div id="proj-from" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <p class="hint" style="margin:0;">Everything in Color, plus print size, vertical scale, base height and resolution, is saved with the project. Uses your current settings.</p>
+        <div><button class="btn btn-sm btn-primary" id="proj-create" onclick="Project.createFromDialog()">Create project</button></div>
+      </div>
+      <div class="rule" aria-hidden="true"></div>
+      <div>
+        <div class="kicker" style="margin-bottom:8px;">Your projects</div>
+        <div id="proj-list" class="proj-list"></div>
+      </div>
+    </div>
+    <div class="rule rule-22" aria-hidden="true"></div>
+    <div class="dialog-foot">
+      <span class="foot-note">Saved in this browser. Export a project to back it up or move it.</span>
+      <label class="btn btn-sm" style="margin:0;cursor:pointer;">Import…<input type="file" id="proj-import" data-nosave accept=".json,application/json" hidden onchange="Project.importFile(this)"></label>
+      <button class="btn btn-sm" onclick="Project.closeDialog()">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- ─── Export ─── -->
 <div id="export-modal" class="modal-scrim">
   <div class="dialog">
@@ -2261,6 +2427,27 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       <div>
         <div class="kicker" style="margin-bottom:8px;">Format</div>
         <div id="export-formats" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+      <div id="export-ams" hidden>
+        <div class="kicker" style="margin-bottom:8px;">AMS slots</div>
+        <div id="export-slots" class="slot-list"></div>
+        <p class="hint" id="export-slot-note" style="margin:6px 0 0;"></p>
+        <div class="tgl" style="margin-top:8px;">
+          <input type="checkbox" id="export-bambu" data-nosave checked>
+          <label for="export-bambu">Assign these slots in Bambu Studio</label>
+          <span class="tgl-note">beta</span>
+        </div>
+        <details class="slicer-tips">
+          <summary>Recommended slicer settings</summary>
+          <p>From a measured P1S print where purge was about 70% of the filament. Test one change at a time.</p>
+          <ul>
+            <li><b>Flush into objects’ infill</b> — on. Purge goes inside the model instead of the bin.</li>
+            <li><b>Flush multiplier</b> — about 0.7 between similar matte colours; keep 1.0 when changing to white or translucent.</li>
+            <li><b>Layer height</b> — try a fixed 0.12 mm. Adaptive layers fall to 0.08 mm on terrain, which multiplies swaps.</li>
+            <li><b>Process</b> — use the profile made for your printer (a P1S profile on a P1S).</li>
+            <li><b>Prime tower</b> — try 25 mm wide once flushing goes into infill.</li>
+          </ul>
+        </details>
       </div>
       <div style="display:flex;flex-direction:column;gap:9px;">
         <div class="tgl">
@@ -3710,6 +3897,29 @@ function kmeansRGB(rgb, mask, n, k, iters, tintRgb = null, tintWeight = null) {
   return { centroids, refs, assign };
 }
 
+// Assign every non-skipped pixel to its nearest reference colour, compared in CIELAB (the same
+// space k-means clusters in, so replaying a palette reproduces its own decisions). Writes band
+// index + offset into `out` and returns each pixel's distance to its nearest reference (ΔE76),
+// which the Series drift report reads.
+function assignNearestRef(rgb, refs, n, skip, out, offset = 1) {
+  const lab = rgbToLab(rgb, n);
+  const flat = new Uint8Array(refs.length * 3);
+  refs.forEach((c, k) => { for (let q = 0; q < 3; q++) flat[k * 3 + q] = Math.max(0, Math.min(255, Math.round(c[q]))); });
+  const R = rgbToLab(flat, refs.length), K = refs.length;
+  const far = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (skip && skip[i]) { out[i] = 0; continue; }
+    let best = 0, bd = Infinity;
+    for (let c = 0; c < K; c++) {
+      const dl = lab[i*3]-R[c*3], da = lab[i*3+1]-R[c*3+1], db = lab[i*3+2]-R[c*3+2];
+      const d = dl*dl + da*da + db*db;
+      if (d < bd) { bd = d; best = c; }
+    }
+    out[i] = best + offset; far[i] = Math.sqrt(bd);
+  }
+  return far;
+}
+
 // sRGB bytes → CIELAB (D65), as a Float32Array(3n): [L,a,b, L,a,b, …]. Perceptual
 // distance in LAB ≈ how different two colours look, which makes SLIC borders adhere to
 // edges humans actually see.
@@ -3829,12 +4039,16 @@ function estimateSunAzimuth(elevData, rgb) {
 // sunlit from a shaded slope of the same forest while forest / rock / scree collapse together.
 // De-shading re-points that variance at land cover. `strength` (0..1) blends toward the fully
 // divided image; the mean shading term is factored back in so overall exposure is unchanged.
-function deshadeRGB(rgb, shade, strength) {
+// `mean` (optional) fixes the reference shading instead of taking this image's average — a
+// project locks it, since the average differs per tile and shifts every pixel's gain with it.
+function deshadeRGB(rgb, shade, strength, mean = null) {
   if (!(strength > 0)) return rgb;
   const n = shade.length;
-  let mean = 0;
-  for (let i = 0; i < n; i++) mean += shade[i];
-  mean /= (n || 1);
+  if (mean == null) {
+    mean = 0;
+    for (let i = 0; i < n; i++) mean += shade[i];
+    mean /= (n || 1);
+  }
   const out = new Uint8Array(rgb.length);
   for (let i = 0; i < n; i++) {
     // Blend the gain toward 1 rather than blending the two images: keeps the correction
@@ -3860,6 +4074,11 @@ function deshadeRGB(rgb, shade, strength) {
 // the correct first-order inverse of it; trying to also correct its slight blue bias per
 // channel costs far more than it recovers.
 function autoLevels(rgb, n, loPct, hiPct) {
+  return applyLevels(rgb, n, levelsOf(rgb, n, loPct, hiPct));
+}
+// The measuring half of autoLevels: the shared lo/hi byte values at the given percentiles.
+// Split out so a Series can record the levels once and replay them on every later tile.
+function levelsOf(rgb, n, loPct, hiPct) {
   const hist = new Int32Array(256);
   const total = n * 3;
   for (let i = 0; i < total; i++) hist[rgb[i]]++;
@@ -3867,6 +4086,10 @@ function autoLevels(rgb, n, loPct, hiPct) {
   for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= total * loPct) { lo = v; break; } }
   acc = 0;
   for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= total * (1 - hiPct)) { hi = v; break; } }
+  return { lo, hi };
+}
+function applyLevels(rgb, n, L) {
+  const total = n * 3, lo = L.lo, hi = L.hi;
   if (hi <= lo) return rgb;
   // Map into [FLOOR, CEIL] rather than [0, 255]: a ground cover sitting at either end of the
   // histogram keeps its colour instead of clipping to neutral.
@@ -3942,13 +4165,19 @@ function bilateralRGB(rgb, w, h, radius, sigmaColor, passes) {
 // whose borders adhere to colour edges; returns a label (superpixel id) per pixel, -1 for
 // masked-out pixels. `regionArea` ≈ pixels per superpixel (granularity); `m` = compactness
 // (higher → more regular/grid-like, lower → hugs edges more tightly).
-function slicLabels(lab, w, h, mask, regionArea, m, iters) {
+// `anchor` {ox, oy}: this grid's position in a global cell lattice. Seeds then sit on the same
+// ground in every model that shares the lattice (a project's quads), so superpixels — and the
+// colour borders snapped to them — agree across a seam.
+function slicLabels(lab, w, h, mask, regionArea, m, iters, anchor = null) {
   const n = w * h;
   const S = Math.max(2, Math.round(Math.sqrt(regionArea)));
+  const mod = v => ((v % S) + S) % S;
+  const x0s = anchor ? mod(Math.floor(S / 2) - anchor.ox) : Math.floor(S / 2);
+  const y0s = anchor ? mod(Math.floor(S / 2) - anchor.oy) : Math.floor(S / 2);
   // Seed centres on a regular grid, keeping only those that land on a masked pixel.
   const cx = [], cy = [], cL = [], cA = [], cB = [];
-  for (let y = Math.floor(S / 2); y < h; y += S) {
-    for (let x = Math.floor(S / 2); x < w; x += S) {
+  for (let y = y0s; y < h; y += S) {
+    for (let x = x0s; x < w; x += S) {
       const i = y * w + x;
       if (!mask[i]) continue;
       cx.push(x); cy.push(y); cL.push(lab[i*3]); cA.push(lab[i*3+1]); cB.push(lab[i*3+2]);
@@ -4039,14 +4268,26 @@ const Landcover = {
   // pixel-for-pixel with the elevation grid (which is treated as linear in lat/lon).
   // Returns { width, height, rgb } or null on failure (→ caller falls back gracefully).
   LC_SERVICE: 'https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/exportImage',
-  async fetch(bounds, resolution) {
+  // Newest annual composite the service holds (what an unpinned request returns). A project
+  // records it so later models keep asking for the same year after Esri publishes the next.
+  async latestYear() {
+    try {
+      const j = await fetch(this.LC_SERVICE.replace('/exportImage', '?f=json')).then(r => r.json());
+      const end = j && j.timeInfo && j.timeInfo.timeExtent && j.timeInfo.timeExtent[1];
+      return end ? new Date(end).getUTCFullYear() : null;
+    } catch (e) { return null; }
+  },
+  // `year` pins the annual composite (the service holds 2017 onward and serves the newest when
+  // unpinned, so an unpinned request silently changes when Esri publishes a new year).
+  async fetch(bounds, resolution, year = null) {
     try {
       showLoading('Fetching land cover…');
       const s = bounds.getSouth(), w = bounds.getWest(), n = bounds.getNorth(), e = bounds.getEast();
       // exportImage bbox order is xmin,ymin,xmax,ymax = west,south,east,north.
       const url = this.LC_SERVICE
         + `?bbox=${w},${s},${e},${n}&bboxSR=4326&imageSR=4326`
-        + `&size=${resolution},${resolution}&format=png&f=image`;
+        + `&size=${resolution},${resolution}&format=png&f=image`
+        + (year ? `&time=${Date.UTC(year, 0, 1)},${Date.UTC(year, 11, 31, 23, 59, 59)}` : '');
       const img = await new Promise((resolve, reject) => {
         const im = new Image();
         im.crossOrigin = 'anonymous';
@@ -5312,7 +5553,10 @@ const ADV_DEFAULT_COLORS = [
 // Returns { colors:[{name,hex},…], thresholds:[m1,…] }.
 //   colors[0] is always Water; colors[1..N-1] are land tints (low→high).
 //   thresholds has (colors.length - 2) ascending elevation values (metres).
-function getBandConfig() {
+// The colours that will actually print: the raw band config, then the user's filaments (a
+// series' locked spools, or the nearest owned spool when "Use my filaments" is on).
+function getBandConfig() { return Filaments.apply(getBandConfigRaw()); }
+function getBandConfigRaw() {
   const adv = document.getElementById('adv-colors-on');
   if (adv && adv.checked) {
     // Palette size: 8 (2 AMS) or 4 (1 AMS).
@@ -5422,7 +5666,10 @@ const MeshGen = {
   // lakeMask: optional Uint8Array (1=lake pixel), lakeElevMap: optional Float32Array.
   // colorImage: optional { kind:'photo'|'landcover', width, height, rgb } for per-region
   // (top-shell) coloring from satellite photo (k-means) or land-cover classification.
-  generate(elevData, lakeMask = null, lakeElevMap = null, colorImage = null, buildings = null, lcWaterMask = null, tileScale = null) {
+  // genOpts.colorOnly → return { pixelBands } straight after the colour pass (no geometry).
+  // genOpts.forceBands → land bands to use instead of this pass's own (the project edge-margin
+  // pass computed them over a wider area); water stays this pass's own.
+  generate(elevData, lakeMask = null, lakeElevMap = null, colorImage = null, buildings = null, lcWaterMask = null, tileScale = null, genOpts = {}) {
     const printSize = parseFloat(document.getElementById('print-size').value) || 150;
     const vertExag = parseFloat(document.getElementById('vert-exag').value) || 2;
     const baseHeight = parseFloat(document.getElementById('base-height').value) || 4;
@@ -5774,6 +6021,11 @@ const MeshGen = {
       ? colorImage.kind : null;
     if (kind === 'photo' || kind === 'landcover' || kind === 'hybrid') {
       satellite = true;
+      // Series: SER is the locked colour model to replay (null when deriving fresh); CAP records
+      // every parameter this pass derives, so "lock from this model" or a new series can keep it.
+      const SER = Project.lockFor(kind, numColors - 1);
+      const CAP = { kind, count: numColors - 1 };
+      State.colorCapture = CAP;
       const numLandTints = numColors - 1; // 7 (8 colours) or 3 (4 colours)
       const landMask = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) landMask[i] = waterMask[i] ? 0 : 1;
@@ -5788,7 +6040,11 @@ const MeshGen = {
       // but the wrong thing to PRINT: it would hand back a model with all the light removed.
       const preparePhoto = () => {
         let base = colorImage.rgb;
-        if (document.getElementById('sat-autolevels')?.checked) base = autoLevels(base, w * h, 0.01, 0.99);
+        if (document.getElementById('sat-autolevels')?.checked) {
+          const L = (SER && SER.levels) ? SER.levels : levelsOf(base, w * h, 0.01, 0.99);
+          CAP.levels = L;
+          base = applyLevels(base, w * h, L);
+        }
         const cF = 1 + (parseFloat(document.getElementById('sat-contrast')?.value) || 0) / 100;
         const bO = parseFloat(document.getElementById('sat-bright')?.value) || 0;
         const sF = 1 + (parseFloat(document.getElementById('sat-satur')?.value) || 0) / 100;
@@ -5801,10 +6057,16 @@ const MeshGen = {
           // the terrain is not what is driving the image's brightness (flat ground, cloud, a
           // uniform canopy), and dividing by a shading term fitted to noise would only add
           // error — so leave the photo alone in that case.
-          const sun = estimateSunAzimuth(elevData, tintRgb);
+          const sun = (SER && SER.sun) ? SER.sun : estimateSunAzimuth(elevData, tintRgb);
+          CAP.sun = { az: sun.az, r: sun.r };
           if (sun.r >= 0.15) {
             const shade = hillshadeGrid(elevData, sun.az);
-            srcRgb = deshadeRGB(tintRgb, shade, deshade);
+            let sm = 0;
+            for (let i = 0; i < shade.length; i++) sm += shade[i];
+            sm /= (shade.length || 1);
+            if (SER && SER.shadeMean) sm = SER.shadeMean;
+            CAP.shadeMean = sm;
+            srcRgb = deshadeRGB(tintRgb, shade, deshade, sm);
             // Bias each band's printed colour toward its well-lit pixels. Having merged a
             // cover's sunlit and shaded pixels into one cluster, a flat average would print
             // the mid-point of the illumination range — which is why the palette came out
@@ -5830,11 +6092,25 @@ const MeshGen = {
         const highCount = (numColors === 8)
           ? (parseInt(document.getElementById('sat-high')?.value) || 0) : 0;
         const assignGlobal = () => {
-          const { centroids, assign } = kmeansRGB(srcRgb, landMask, w * h, numLandTints, 12, tintRgb, tintWeight);
+          const { centroids, refs, assign } = kmeansRGB(srcRgb, landMask, w * h, numLandTints, 12, tintRgb, tintWeight);
           for (let i = 0; i < w * h; i++) pixelBands[i] = waterMask[i] ? 0 : (assign[i] >= 0 ? assign[i] + 1 : 1);
           bandColors = centroids.map(toHex);
+          CAP.refs = refs;
         };
-        if (highCount >= 2 && highCount < numLandTints) {
+        // Series replay: no clustering. Each pixel takes its nearest LOCKED reference, so the
+        // same ground gets the same band on every tile; pixels far from every reference are
+        // counted for the drift report (terrain this series never saw).
+        const seriesAssign = () => {
+          const far = assignNearestRef(srcRgb, SER.refs, w * h, waterMask, pixelBands);
+          let land = 0, off = 0;
+          for (let i = 0; i < w * h; i++) if (!waterMask[i]) { land++; if (far[i] > 25) off++; }
+          CAP.unmatched = land ? off / land : 0;
+          CAP.refs = SER.refs;
+          bandColors = SER.tints.slice();
+        };
+        if (SER && SER.refs && SER.refs.length === numLandTints) {
+          seriesAssign();
+        } else if (highCount >= 2 && highCount < numLandTints) {
           const kHigh = highCount, kLow = numLandTints - kHigh;
           const landElevs = [];
           for (let i = 0; i < w * h; i++) if (!waterMask[i]) landElevs.push(origData[i]);
@@ -5864,18 +6140,10 @@ const MeshGen = {
             const ord = cents.map((c, i) => i).sort((a, b) => lumOf(cents[a]) - lumOf(cents[b]));
             const pal    = ord.map(i => cents[i]);          // dark→light, stable palette
             const palRef = ord.map(i => refs[i]);           // same order, matched to srcRgb
-            for (let i = 0; i < w * h; i++) {
-              if (waterMask[i]) { pixelBands[i] = 0; continue; }
-              const r = srcRgb[i*3], g = srcRgb[i*3+1], b = srcRgb[i*3+2];
-              let best = 0, bd = Infinity;
-              for (let c = 0; c < palRef.length; c++) {
-                const dr = r-palRef[c][0], dg = g-palRef[c][1], db = b-palRef[c][2];
-                const d = dr*dr + dg*dg + db*db;
-                if (d < bd) { bd = d; best = c; }
-              }
-              pixelBands[i] = best + 1;
-            }
+            // Nearest centre in LAB — the space the two k-means runs found these centres in.
+            assignNearestRef(srcRgb, palRef, w * h, waterMask, pixelBands);
             bandColors = pal.map(toHex);
+            CAP.refs = palRef;
           }
         } else {
           assignGlobal();
@@ -5906,6 +6174,13 @@ const MeshGen = {
             med[b] = arr[Math.floor(arr.length * 0.5)];
             if (arr.length >= minSamples) ceil[b] = arr[Math.min(arr.length - 1, Math.floor(arr.length * pct))];
           }
+          // Series: the per-band ceilings are locked in metres, so the treeline sits at the same
+          // height on every tile instead of at each tile's own percentile.
+          if (SER && SER.cap) for (let b = 1; b <= K; b++) {
+            const c = SER.cap.ceil[b], m = SER.cap.med[b];
+            ceil[b] = c == null ? Infinity : c; med[b] = m == null ? NaN : m;
+          }
+          CAP.cap = { ceil: Array.from(ceil, v => isFinite(v) ? v : null), med: Array.from(med, v => isFinite(v) ? v : null) };
           // Land bands ordered low→high by typical (median) elevation.
           const order = [];
           for (let b = 1; b <= K; b++) if (!isNaN(med[b])) order.push(b);
@@ -5962,6 +6237,11 @@ const MeshGen = {
           landElevs.sort((a, b) => a - b);
           treelineElev = landElevs[Math.floor(landElevs.length * 0.70)]; // top ~30% by elevation
         }
+        if (SER && SER.hybrid) {
+          brightThr = SER.hybrid.brightThr == null ? Infinity : SER.hybrid.brightThr;
+          treelineElev = SER.hybrid.treelineElev == null ? Infinity : SER.hybrid.treelineElev;
+        }
+        CAP.hybrid = { brightThr: isFinite(brightThr) ? brightThr : null, treelineElev: isFinite(treelineElev) ? treelineElev : null };
 
         // Adjusted per-pixel class: photo ADDS snow on bright high pixels (recovers a
         // permanent snowfield the composite under-called) and REMOVES it where the photo is
@@ -5984,7 +6264,7 @@ const MeshGen = {
         const present = [];
         for (let c = 0; c < LANDCOVER_CLASSES.length; c++) if (c !== LC_WATER && area[c] > 0) present.push(c);
         present.sort((a, b) => area[b] - area[a]);
-        const kept = present.slice(0, numLandTints);
+        const kept = (SER && SER.kept) ? SER.kept.slice() : present.slice(0, numLandTints);
         const classToBand = new Array(LANDCOVER_CLASSES.length).fill(1);
         kept.forEach((c, idx) => { classToBand[c] = idx + 1; });
         for (let c = 0; c < LANDCOVER_CLASSES.length; c++) {
@@ -5993,6 +6273,9 @@ const MeshGen = {
           kept.forEach((k, idx) => { const d = colDist(c, k); if (d < bd) { bd = d; bestIdx = idx + 1; } });
           classToBand[c] = bestIdx;
         }
+        if (SER && SER.classToBand) SER.classToBand.forEach((v, c) => { classToBand[c] = v; });
+        CAP.kept = kept.slice(); CAP.classToBand = classToBand.slice();
+        { let land = 0, off = 0; for (let i = 0; i < w * h; i++) if (adjCls[i] >= 0) { land++; if (kept.indexOf(adjCls[i]) < 0) off++; } CAP.unmatched = land ? off / land : 0; }
         for (let i = 0; i < w * h; i++) pixelBands[i] = waterMask[i] ? 0 : classToBand[adjCls[i]];
         // Placeholder palette (land-cover reference hexes); replaced post-SLIC by the mean
         // PHOTO colour of each final region, so the print uses naturalistic tints.
@@ -6015,7 +6298,7 @@ const MeshGen = {
         const present = [];
         for (let c = 0; c < LANDCOVER_CLASSES.length; c++) if (c !== LC_WATER && area[c] > 0) present.push(c);
         present.sort((a, b) => area[b] - area[a]);
-        const kept = present.slice(0, numLandTints);
+        const kept = (SER && SER.kept) ? SER.kept.slice() : present.slice(0, numLandTints);
         const classToBand = new Array(LANDCOVER_CLASSES.length).fill(1);
         kept.forEach((c, idx) => { classToBand[c] = idx + 1; });
         for (let c = 0; c < LANDCOVER_CLASSES.length; c++) {
@@ -6024,6 +6307,9 @@ const MeshGen = {
           kept.forEach((k, idx) => { const d = colDist(c, k); if (d < bd) { bd = d; bestIdx = idx + 1; } });
           classToBand[c] = bestIdx;
         }
+        if (SER && SER.classToBand) SER.classToBand.forEach((v, c) => { classToBand[c] = v; });
+        CAP.kept = kept.slice(); CAP.classToBand = classToBand.slice();
+        { let land = 0, off = 0; for (let i = 0; i < w * h; i++) if (landCls[i] >= 0) { land++; if (kept.indexOf(landCls[i]) < 0) off++; } CAP.unmatched = land ? off / land : 0; }
         for (let i = 0; i < w * h; i++) pixelBands[i] = waterMask[i] ? 0 : classToBand[landCls[i]];
         bandColors = kept.map(c => LANDCOVER_CLASSES[c].hex);
         advNames = ['Water', ...kept.map(c => LANDCOVER_CLASSES[c].name)];
@@ -6123,7 +6409,10 @@ const MeshGen = {
         // 0 = truly off: feed SLIC the raw image (previously 0 still ran one bilateral pass).
         const smooth = smoothAmt <= 0 ? srcRgb : bilateralRGB(srcRgb, w, h, 2, sigmaC, passes);
         const lab = rgbToLab(smooth, w * h);
-        const { labels, K } = slicLabels(lab, w, h, landMask, regionArea, m, 10);
+        // Anchored (project) passes keep refinement short: each SLIC round lets a centre feel
+        // pixels a further ~S away, so ten rounds would carry the box edge ~10·S inward and two
+        // models would disagree across their shared margin.
+        const { labels, K } = slicLabels(lab, w, h, landMask, regionArea, m, State.slicAnchor ? (State.slicIters ?? 2) : 10, State.slicAnchor || null);
         if (K > 0) {
           const stride = numLandTints + 1;
           const counts = new Int32Array(K * stride);
@@ -6185,6 +6474,17 @@ const MeshGen = {
         removeIslands(Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * w * h));
       }
 
+      // Series: the printed tints are the locked ones (hybrid recomputes means per tile above).
+      if (SER && SER.tints && SER.tints.length === bandColors.length) bandColors = SER.tints.slice();
+      CAP.tints = bandColors.slice();
+      CAP.names = advNames;
+      {
+        const cnt = new Float64Array(numLandTints + 1); let land = 0;
+        for (let i = 0; i < w * h; i++) if (!waterMask[i]) { cnt[pixelBands[i]]++; land++; }
+        CAP.shares = Array.from(cnt, v => land ? v / land : 0);
+      }
+      State.projectReport = SER ? { unmatched: CAP.unmatched || 0, shares: CAP.shares, ref: SER.shares || null } : null;
+
       // Write the derived palette into the advanced colour pickers (land tints).
       for (let c = 0; c < bandColors.length && c < numLandTints; c++) {
         const el = document.getElementById('adv-color-' + (c + 1));
@@ -6220,6 +6520,14 @@ const MeshGen = {
       // and the print estimate both read it back as a description of the shipped mesh).
       for (let i = 0; i < w * h; i++) pixelBands[i] = waterMask[i] ? 0 : bandOf(origData[i]);
       State.advNames = null;
+      State.colorCapture = { kind: 'elevation', count: numColors - 1 };
+      State.projectReport = Project.active ? { unmatched: 0, shares: null, ref: null } : null;
+    }
+
+    if (genOpts.colorOnly) return { pixelBands, colorOnly: true };
+    if (genOpts.forceBands && satellite) {
+      const f = genOpts.forceBands;
+      for (let i = 0; i < w * h; i++) if (!waterMask[i] && f[i] > 0) pixelBands[i] = f[i];
     }
 
     // ── Winter mode: slope-aware snow cap above the snowline (all colour modes) ─────────
@@ -6906,7 +7214,14 @@ const CAP_BASE_OVERLAP_MM = 0.4;
 // caps overlap in elevation: photographic (satellite) colours spread across many heights (many
 // swaps), elevation bands are thin non-overlapping slabs (few swaps).
 const PrintEstimate = {
-  LAYER_H: 0.2, DENSITY: 1.24, FILL: 0.4,   // PLA g/cm³ · effective fill (walls + infill + base)
+  DENSITY: 1.24, FILL: 0.4,   // PLA g/cm³ · effective fill (walls + infill + base)
+  // Layer height as it will be sliced: swaps happen per layer, so a 0.08 mm print has 2.5× the
+  // swaps of a 0.2 mm one. Read live from the Output group.
+  get LAYER_H() { return parseFloat(document.getElementById('layer-height')?.value) || 0.2; },
+  // Purge per swap and prime-tower mass per multi-colour layer, measured from a real P1S slice
+  // (Diamond Lake, 150 mm, 0.08 mm layers, flush multiplier 1, flush-into-infill off:
+  // 492 swaps → 112 g purge; 250 multi-colour layers → 52 g tower).
+  G_PER_SWAP: 0.23, G_TOWER_PER_LAYER: 0.21,
   T_PER_G: 0.077, T_PER_CHANGE: 0.0097,     // hours; from the mtra calibration
 
   // Heightfield volume + per-band surface-Z ranges, straight from meshData (no solid rebuild).
@@ -6944,16 +7259,19 @@ const PrintEstimate = {
     let maxZ = base;
     for (let b = 0; b < n; b++) {
       if (bMax[b] < bMin[b]) continue;      // colour absent from the model
-      ranges.push([bMin[b] - capDepth, bMax[b]]);
+      ranges.push([bMin[b] - capDepth, bMax[b], b]);
       if (bMax[b] > maxZ) maxZ = bMax[b];
     }
-    let changes = 0;
-    for (let z = base; z <= maxZ + 1e-6; z += this.LAYER_H) {
+    let changes = 0, multiLayers = 0;
+    const perBand = new Float64Array(n);    // swaps INTO each colour: one per layer it appears in
+    const lh = this.LAYER_H;
+    for (let z = base; z <= maxZ + 1e-6; z += lh) {
       let c = 0;
-      for (const r of ranges) if (z >= r[0] && z <= r[1]) c++;
+      for (const r of ranges) if (z >= r[0] && z <= r[1]) { c++; perBand[r[2]]++; }
       changes += c;
+      if (c > 0) multiLayers++;
     }
-    return { changes: Math.round(changes), present: ranges.length };
+    return { changes: Math.round(changes), present: ranges.length, perBand, multiLayers };
   },
 
   // "What-if K colours": re-bin the surface heights into K equal-range bands and re-estimate.
@@ -6971,8 +7289,9 @@ const PrintEstimate = {
   compute(md) {
     const { vol, bMin, bMax, bVol, n, heights, base } = this._scan(md);
     const capDepth = parseFloat(document.getElementById('sat-depth')?.value) || 2.5;
-    const { changes, present } = this._changes(bMin, bMax, n, capDepth, base);
+    const { changes, present, perBand, multiLayers } = this._changes(bMin, bMax, n, capDepth, base);
     const grams = (vol / 1000) * this.DENSITY * this.FILL;         // mm³→cm³ × g/cm³ × fill
+    const purge = changes * this.G_PER_SWAP + (present > 0 ? multiLayers * this.G_TOWER_PER_LAYER : 0);
     const hours = grams * this.T_PER_G + changes * this.T_PER_CHANGE;
     const kg = parseFloat(document.getElementById('filament-cost')?.value) || 25;
     const cost = grams * kg / 1000;
@@ -6992,9 +7311,10 @@ const PrintEstimate = {
         hex:  cfg.colors[b]?.hex  || '#888888',
         grams: Math.round((bVol[b] / 1000) * this.DENSITY * this.FILL),
         share: vol > 0 ? bVol[b] / vol : 0,
+        purge: Math.round(perBand[b] * this.G_PER_SWAP),
       });
     }
-    return { grams: Math.round(grams), hours, cost, changes, colors: present, changes4, hours4, bands };
+    return { grams: Math.round(grams), purge: Math.round(purge), hours, cost: (grams + purge) * kg / 1000, changes, colors: present, changes4, hours4, bands };
   },
 
   fmtTime(h) {
@@ -7095,6 +7415,28 @@ const ThreeMFExport = {
     xmlParts.push('  </build>\n</model>');
 
     zip.file('3D/3dmodel.model', new Blob(xmlParts, { type: 'text/xml' }));
+
+    // Bambu Studio reads per-part filament slots ("extruder", 1-based) from
+    // Metadata/model_settings.config; other slicers ignore the file. Parts are keyed by the
+    // component's object id. Colours without a chosen slot take the next free one.
+    if (opts.slots) {
+      const xe = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const slots = opts.slots, used = new Set(Object.values(slots));
+      let next = 1;
+      const slotOf = hex => {
+        const k = hex.toLowerCase();
+        if (!slots[k]) { while (used.has(next)) next++; slots[k] = next; used.add(next); }
+        return slots[k];
+      };
+      const title = document.getElementById('frame-title')?.value || Geocode.lastName || 'TerraPrint terrain';
+      const cfg = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n',
+        `  <object id="${assemblyId}">\n    <metadata key="name" value="${xe(title)}"/>\n    <metadata key="extruder" value="${slotOf(built[0].hex)}"/>\n`];
+      built.forEach(({ name, hex }, i) => {
+        cfg.push(`    <part id="${buildIds[i]}" subtype="normal_part">\n      <metadata key="name" value="${xe(name)}"/>\n      <metadata key="extruder" value="${slotOf(hex)}"/>\n    </part>\n`);
+      });
+      cfg.push('  </object>\n</config>\n');
+      zip.file('Metadata/model_settings.config', cfg.join(''));
+    }
     // DEFLATE, not JSZip's default STORE. The model is verbose XML (~22 MB per million
     // triangles uncompressed) and compresses several-fold; every slicer reads deflated 3MF
     // (it is what they write themselves). Level 3 keeps packaging fast at high resolutions.
@@ -10626,7 +10968,7 @@ const UI = {
   // seed) and build + repair the mesh. `tileScale` forces a shared coordinate system (tiling).
   // `signal` (optional) — cancels the run at the next phase boundary.
   // Returns { meshData, elevationData }. Pure builder — no preview / State writes / UI text.
-  async _buildMeshForBounds(bounds, resolution, tileScale = null, signal = null) {
+  async _buildMeshForBounds(bounds, resolution, tileScale = null, signal = null, genOpts = {}) {
     const C = this._cache;
     const chk = () => { if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError'); };
 
@@ -10674,10 +11016,11 @@ const UI = {
       return v;
     });
     const lcFetch = memo(async () => {
-      const k = C.key(bounds, 'lc', resolution);
+      const lcYear = Project.lcYear();
+      const k = C.key(bounds, 'lc', resolution, lcYear || 'latest');
       let v = C.get(k);
       if (!v) {
-        v = await Landcover.fetch(bounds, resolution);
+        v = await Landcover.fetch(bounds, resolution, lcYear);
         if (v) C.set(k, v);
       }
       return v;
@@ -10754,6 +11097,14 @@ const UI = {
 
     const [elevationData, water, colorImage, buildings, lcWaterMask, engrave] =
       await Promise.all([elevP, waterP, colorP, bldP, lcWaterP, bndP]);
+    // Series datum: ground below the series' base elevation can't print under a shared datum, so
+    // it is held at the datum and counted for the drift report.
+    State.projectBelow = null;
+    if (tileScale && tileScale.clampMin != null) {
+      const d = elevationData.data, m = tileScale.clampMin; let below = 0, depth = 0;
+      for (let i = 0; i < d.length; i++) if (d[i] < m) { below++; depth = Math.max(depth, m - d[i]); d[i] = m; }
+      State.projectBelow = { share: below / d.length, depth };
+    }
     State.engraveBoundaries = engrave;
 
     let lakeMask = null, lakeElevMap = null;
@@ -10766,7 +11117,8 @@ const UI = {
     chk();
     showLoading('Generating mesh…');
     await new Promise(r => setTimeout(r, 50));
-    const rawMesh = MeshGen.generate(elevationData, lakeMask, lakeElevMap, colorImage, buildings, lcWaterMask, tileScale);
+    const rawMesh = MeshGen.generate(elevationData, lakeMask, lakeElevMap, colorImage, buildings, lcWaterMask, tileScale, genOpts);
+    if (genOpts.colorOnly) return { colorOnly: rawMesh.pixelBands };
 
     chk();
     showLoading('Checking mesh…');
@@ -10821,8 +11173,13 @@ const UI = {
     const signal = this._runCtrl.signal;
     document.body.classList.add('rebuilding');
     try {
-      const { meshData, elevationData } = await this._buildMeshForBounds(State.selectedBounds, resolution, null, signal);
+      // In a project, colour is classified over the model plus a margin and then cropped, so the
+      // region shaping (superpixels, island cleanup, smoothing) sees the same neighbourhood on
+      // both sides of a seam. Free mode skips it — there is no neighbour to agree with.
+      const forceBands = await Project.marginBands(State.selectedBounds, resolution, signal);
+      const { meshData, elevationData } = await this._buildMeshForBounds(State.selectedBounds, resolution, Project.tileScaleFor(State.selectedBounds), signal, forceBands ? { forceBands } : {});
       State.elevationData = elevationData;
+      State.lastDatum = Project.datumFrom(elevationData, State.selectedBounds);
       State.meshData = meshData;
       // Print estimate (filament / time / cost / AMS changes) — computed once, cached, shown in the card.
       meshData.quad = Quads.active();   // frame title/subtitle fall back to the quad's identity
@@ -10830,6 +11187,7 @@ const UI = {
       // The poster's aperture is sized from meshW/meshH, so a fresh mesh re-sizes it, and the
       // "Add current model" button becomes available.
       Poster._syncSlots(); Poster.refresh();
+      Project.renderCard();
 
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       showLoading('Building preview…');
@@ -10979,7 +11337,7 @@ const UI = {
           const tw = west + c * dLon, te = west + (c + 1) * dLon;
           const tb = L.latLngBounds([[ts, tw], [tn, te]]);
           const { meshData } = await this._buildMeshForBounds(tb, resolution, tileScale, signal);
-          const { blob } = await ThreeMFExport.generate(meshData, { skipFrame: true });
+          const { blob } = await ThreeMFExport.generate(meshData, { skipFrame: true, slots: ExportDialog.slotMap() });
           zip.file(`tile_r${r + 1}_c${c + 1}.3mf`, blob);
         }
       }
@@ -11017,7 +11375,7 @@ const UI = {
     setTimeout(() => {
       try {
         const blob = STLExport.generate(State.meshData);
-        downloadBlob(blob, exportName('stl'));
+        { const file = exportName('stl'); downloadBlob(blob, file); Project.recordExport(file); }
         hideLoading();
         toast('STL downloaded!');
       } catch (e) {
@@ -11029,12 +11387,21 @@ const UI = {
     }, 50);
   },
 
+  // Re-run the print estimate after an Output change (layer height) without regenerating.
+  refreshEstimate() {
+    if (!State.meshData) return;
+    try { State.meshData.printEstimate = PrintEstimate.compute(State.meshData); } catch (e) { console.warn(e); }
+    Ledger.render();
+  },
+
   async export3MF() {
     if (!State.meshData) { toast('Generate a model first.'); return; }
     showLoading('Building 3MF…');
     try {
-      const { blob, warnings, objects } = await ThreeMFExport.generate(State.meshData);
-      downloadBlob(blob, exportName('3mf'));
+      const { blob, warnings, objects } = await ThreeMFExport.generate(State.meshData, { slots: ExportDialog.slotMap() });
+      const file = exportName('3mf');
+      downloadBlob(blob, file);
+      Project.recordExport(file);
       hideLoading();
       if (warnings.length) {
         toast('Exported with gaps: ' + warnings.join(' · ') + ' — try raising Color overlap.', 7000);
@@ -11047,6 +11414,510 @@ const UI = {
       const { text } = _classifyError(e, '3mf');
       toast(text, 6000);
     }
+  },
+};
+
+// ═══════════════════════════════════════════════
+//  PROJECT  (locked settings for models printed separately)
+// ═══════════════════════════════════════════════
+//
+// Printing USGS quads one by one, each Generate used to re-derive its colours (k-means, levels,
+// sun angle, treeline, land-cover allocation) and its height datum from that tile alone, so
+// neighbours drifted apart. A project records all of it once, over a footprint wider than one
+// tile, and every later model REPLAYS it: MeshGen asks Project.lockFor() and assigns pixels to
+// the locked references instead of clustering; the datum comes from Project.tileScaleFor().
+// "Free" (no project) is exactly the old behaviour.
+
+const Project = {
+  KEY: 'terraprint-projects-v1',
+  KEY_ACTIVE: 'terraprint-project-active',
+  LOCK_EXTRA: ['print-size', 'vert-exag', 'base-height', 'mesh-res'],
+  active: null,
+  _list: [],
+  _deriving: false,
+  _lcLatest: 2025,
+  _from: 'neighbours',
+
+  init() {
+    try { this._list = JSON.parse(localStorage.getItem(this.KEY) || '[]'); } catch (e) { this._list = []; }
+    this._fillSelect();
+    let id = null;
+    try { id = localStorage.getItem(this.KEY_ACTIVE); } catch (e) {}
+    if (id && this._list.some(p => p.id === id)) this.activate(id, { quiet: true });
+    else this.renderCard();
+    Landcover.latestYear().then(y => { if (y) this._lcLatest = y; });
+  },
+
+  _save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify(this._list)); }
+    catch (e) { toast('Could not save projects — browser storage is full.', 6000); }
+  },
+  _esc(s) { return Poster._esc(String(s == null ? '' : s)); },
+
+  _fillSelect() {
+    const sel = document.getElementById('project-select');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Free — nothing locked</option>'
+      + this._list.map(p => `<option value="${p.id}">${this._esc(p.name)}</option>`).join('');
+    sel.value = this.active ? this.active.id : '';
+  },
+
+  // ── hooks the pipeline calls ──────────────────────────────────────────────
+
+  // The locked colour model for this pass, or null to derive fresh. A project made in one colour
+  // mode can't replay into another (the controls are locked, so this only trips when imagery
+  // failed and the pipeline fell back).
+  lockFor(kind, count) {
+    const p = this.active;
+    if (!p || !p.color) return null;
+    if (p.kind !== kind || p.count !== count) {
+      toast(`Project “${p.name}” was made from ${p.kind} colour; this model fell back to ${kind}, so colours are not locked.`, 6000);
+      return null;
+    }
+    return p.color;
+  },
+  lcYear() { return this.active ? this.active.lcYear : (this._deriving ? this._lcLatest : null); },
+
+  // Shared datum for a model's bounds: the project's base elevation and vertical scale, and a
+  // mesh size from the project's mm-per-metre, so neighbours meet at the same height and scale.
+  tileScaleFor(bounds) {
+    const d = this.active && this.active.datum;
+    if (!d || !bounds) return null;
+    const { geoWm, geoHm } = this._geo(bounds);
+    return { minElev: d.minElev, elevScale: d.elevScale, meshW: geoWm * d.mmPerM, meshH: geoHm * d.mmPerM, clampMin: d.minElev };
+  },
+  _geo(b) {
+    const s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast();
+    const cos = Math.cos((s + n) / 2 * Math.PI / 180);
+    return { geoWm: (e - w) * cos * 111320, geoHm: (n - s) * 111320 };
+  },
+  // Datum as MeshGen would derive it: base = lowest ground in `elevData` (the footprint when
+  // creating a project), scale from `bounds` (one model) at the current print size.
+  datumFrom(elevData, bounds) {
+    if (!elevData || !bounds) return null;
+    let mn = Infinity;
+    for (let i = 0; i < elevData.data.length; i++) mn = Math.min(mn, Math.max(0, elevData.data[i]));
+    const { geoWm, geoHm } = this._geo(bounds);
+    const printSize = parseFloat(document.getElementById('print-size').value) || 150;
+    const vx = parseFloat(document.getElementById('vert-exag').value) || 2;
+    const mmPerM = printSize / Math.max(geoWm, geoHm);
+    return { minElev: mn, mmPerM, elevScale: mmPerM * vx };
+  },
+
+  // Edge margin: classify the model's colours over its bounds grown by MARGIN of a side, on the
+  // same cell pitch, and return the crop for the model itself. Grid rows and columns are linear
+  // in lat/lon, so growing by whole cells keeps every interior cell on the same ground.
+  // Measured on two adjacent Rainier quads (satellite, 8 colours): seam agreement 50% free,
+  // 73% locked palette only, 97% with this 15% margin + anchored, 2-round superpixels — the
+  // same as neighbouring columns inside one model.
+  MARGIN: 0.15,
+  async marginBands(bounds, res, signal) {
+    const p = this.active;
+    if (!p || !p.color || !bounds) return null;
+    const k = Math.max(4, Math.round(res * this.MARGIN)), R = res + 2 * k;
+    const s = bounds.getSouth(), n = bounds.getNorth(), w = bounds.getWest(), e = bounds.getEast();
+    const dx = (e - w) / res, dy = (n - s) / res;
+    const big = L.latLngBounds([s - k * dy, w - k * dx], [n + k * dy, e + k * dx]);
+    showLoading('Reading colour around the edges…');
+    // Global cell index of this grid's NW corner, on the model's own pitch.
+    State.slicAnchor = { ox: Math.round((w - k * dx) / dx), oy: Math.round(-(n + k * dy) / dy) };
+    let r;
+    try { r = await UI._buildMeshForBounds(big, R, this.tileScaleFor(big), signal, { colorOnly: true }); }
+    finally { State.slicAnchor = null; }
+    if (!r || !r.colorOnly || r.colorOnly.length !== R * R) return null;
+    const out = new Uint8Array(res * res);
+    for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) out[y * res + x] = r.colorOnly[(y + k) * R + (x + k)];
+    return out;
+  },
+
+  // ── activation + locking ─────────────────────────────────────────────────
+
+  _lockEls() {
+    const out = [...document.querySelectorAll('#sec-imagery input[id], #sec-imagery select[id], #sec-imagery button:not([data-proj-free])')];
+    for (const id of this.LOCK_EXTRA) { const el = document.getElementById(id); if (el) out.push(el); }
+    return out;
+  },
+  _snapshot() {
+    const o = {};
+    this._lockEls().forEach(el => { if (el.id && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) o[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+    return o;
+  },
+  _setLocked(on) {
+    for (const el of this._lockEls()) {
+      el.disabled = on;
+      const row = el.closest('.prop, .input-group, .threshold-row, .btn-row') || el;
+      row.classList.toggle('is-locked', on);
+      if (on) row.title = 'Set by the project — edit the project to change it';
+      else if (row.title.startsWith('Set by the project')) row.title = '';
+    }
+  },
+  // Write the project's control values through Settings.restore, which already knows how to
+  // re-fire each handler without autofit clobbering thresholds.
+  _applyControls(ctrl) {
+    Settings.save();
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(Settings.KEY) || '{}'); } catch (e) {}
+    Object.assign(saved, ctrl);
+    try { localStorage.setItem(Settings.KEY, JSON.stringify(saved)); } catch (e) {}
+    Settings.restore();
+    UI.syncTray && UI.syncTray();
+  },
+
+  activate(id, opts = {}) {
+    this._setLocked(false);
+    const p = id ? this._list.find(x => x.id === id) : null;
+    this.active = p || null;
+    try { localStorage.setItem(this.KEY_ACTIVE, p ? p.id : ''); } catch (e) {}
+    if (p) {
+      this._applyControls(p.controls);
+      this._setLocked(true);
+    }
+    State.projectReport = null;
+    this._fillSelect();
+    this.renderCard();
+    this.drawMap();
+    if (Inspector.groups) try { Inspector.syncChanged(); } catch (e) {}
+    if (!opts.quiet) {
+      if (State.meshData) UI.markStale();
+      toast(p ? `Project “${p.name}” — colour, scale and height are locked. Generate to apply.` : 'Free mode — every setting is live again.', 4000);
+    }
+  },
+
+  // ── creating ─────────────────────────────────────────────────────────────
+
+  // 3×3 block centred on the selection: for a quad, exactly it and its eight neighbours.
+  _expand(b) {
+    const s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast(), dy = n - s, dx = e - w;
+    return L.latLngBounds([s - dy, w - dx], [n + dy, e + dx]);
+  },
+  _box(b) { return { s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }; },
+
+  async create(name, from) {
+    const b = State.selectedBounds;
+    if (!b) { toast('Pick an area first — the project takes its scale from it.'); return null; }
+    if (this.active) this.activate('', { quiet: true });   // derive from live settings, not the old lock
+    const q = Quads.active();
+    name = (name || '').trim() || (q ? `${q.name} quads` : 'Untitled project');
+    let cap, datum, footprint;
+    if (from === 'model') {
+      if (!State.meshData || !State.colorCapture || !State.lastDatum) { toast('Generate a model first, then lock from it.'); return null; }
+      cap = State.colorCapture; datum = State.lastDatum; footprint = this._box(b);
+    } else {
+      const fp = from === 'neighbours' ? this._expand(b) : b;
+      footprint = this._box(fp);
+      const res = Math.min(512, parseInt(document.getElementById('mesh-res').value) || 512);
+      UI._runCtrl = new AbortController();
+      this._deriving = true;
+      try {
+        showLoading(from === 'neighbours' ? 'Reading the surrounding area…' : 'Reading this area…');
+        const { elevationData } = await UI._buildMeshForBounds(fp, res, null, UI._runCtrl.signal);
+        cap = State.colorCapture;
+        datum = this.datumFrom(elevationData, b);
+      } catch (e) {
+        hideLoading();
+        if (e && e.name === 'AbortError') { toast('Cancelled'); return null; }
+        console.error(e); toast('Could not read the area for this project — try again.', 6000); return null;
+      } finally { this._deriving = false; UI._runCtrl = null; }
+      hideLoading();
+    }
+    const color = cap && cap.kind !== 'elevation'
+      ? { levels: cap.levels || null, sun: cap.sun || null, shadeMean: cap.shadeMean || null, refs: cap.refs || null, tints: cap.tints || null,
+          cap: cap.cap || null, hybrid: cap.hybrid || null, kept: cap.kept || null, classToBand: cap.classToBand || null,
+          names: cap.names || null, shares: cap.shares || null }
+      : null;
+    const rec = {
+      id: 'p' + Date.now().toString(36), name, created: Date.now(), from, footprint,
+      kind: cap ? cap.kind : 'elevation', count: cap ? cap.count : null,
+      controls: this._snapshot(), imagery: currentImagerySource, lcYear: this._lcLatest,
+      datum, color, filaments: null, models: [],
+    };
+    this._list.unshift(rec);
+    this._save();
+    this.activate(rec.id, { quiet: true });
+    // Lock the spools too, so a later change to the filament library can't recolour the project.
+    if (Filaments.snapOn()) { rec.filaments = getBandConfigRaw().colors.length ? Filaments.snap(getBandConfigRaw().colors) : null; this._save(); this.renderCard(); }
+    if (State.meshData) UI.markStale();
+    toast(`Project “${name}” created — Generate to apply it to this model.`, 5000);
+    return rec;
+  },
+
+  remove(id) {
+    const p = this._list.find(x => x.id === id);
+    if (!p || !confirm(`Delete the project “${p.name}”? Exported models are not affected. This can’t be undone.`)) return;
+    if (this.active && this.active.id === id) this.activate('', { quiet: true });
+    this._list = this._list.filter(x => x.id !== id);
+    this._save(); this._fillSelect(); this.renderDialog(); this.renderCard(); this.drawMap();
+  },
+  rename(id) {
+    const p = this._list.find(x => x.id === id);
+    const v = p && prompt('Project name', p.name);
+    if (!v || !v.trim()) return;
+    p.name = v.trim(); this._save(); this._fillSelect(); this.renderDialog(); this.renderCard();
+  },
+  exportFile(id) {
+    const p = this._list.find(x => x.id === id);
+    if (!p) return;
+    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+    downloadBlob(new Blob([JSON.stringify({ terraprintProject: 1, ...p }, null, 2)], { type: 'application/json' }), `${slug}.terraprint-project.json`);
+  },
+  importFile(input) {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    f.text().then(t => {
+      const p = JSON.parse(t);
+      if (!p || !p.terraprintProject || !p.controls) throw new Error('not a project');
+      delete p.terraprintProject;
+      if (this._list.some(x => x.id === p.id)) p.id = 'p' + Date.now().toString(36);
+      this._list.unshift(p); this._save(); this._fillSelect(); this.renderDialog();
+      toast(`Imported “${p.name}”.`);
+    }).catch(() => toast('That file is not a TerraPrint project.', 5000)).finally(() => { input.value = ''; });
+  },
+
+  // A finished export joins the project's record (one entry per area; re-exports update it).
+  recordExport(file) {
+    const p = this.active, b = State.selectedBounds;
+    if (!p || !b) return;
+    const box = this._box(b), q = Quads.active();
+    const key = [box.s, box.w, box.n, box.e].map(v => v.toFixed(5)).join(',');
+    const r = State.projectReport;
+    const entry = { key, box, at: Date.now(), file, label: q ? `${q.name}, ${q.st || q.state || ''}`.replace(/, $/, '') : null,
+                    match: r ? 1 - (r.unmatched || 0) : null };
+    p.models = (p.models || []).filter(m => m.key !== key);
+    p.models.push(entry);
+    this._save(); this.renderCard(); this.drawMap();
+  },
+
+  // ── UI ───────────────────────────────────────────────────────────────────
+
+  _meta(p) {
+    const kind = { photo: 'Satellite', hybrid: 'Hybrid', landcover: 'Land cover', elevation: 'Elevation' }[p.kind] || p.kind;
+    const parts = [kind];
+    if (p.count) parts.push(`${p.count + 1} colors`);
+    if (p.kind === 'hybrid' || p.kind === 'landcover') parts.push(`land cover ${p.lcYear}`);
+    if (p.datum) parts.push(`base ${Math.round(p.datum.minElev).toLocaleString()} m`, `1 : ${Math.round(1000 / p.datum.mmPerM).toLocaleString()}`);
+    return parts.join(' · ');
+  },
+  _swatches(p) {
+    const cols = p.filaments ? p.filaments.map(f => f.hex) : (p.color && p.color.tints) || [];
+    return cols.map(h => `<span class="swatch" style="background:${h}"></span>`).join('');
+  },
+
+  renderCard() {
+    const card = document.getElementById('project-card'), note = document.getElementById('project-free-note');
+    const sum = document.getElementById('sum-project');
+    const p = this.active;
+    if (sum) sum.textContent = p ? p.name : 'Free';
+    if (!card) return;
+    if (note) note.hidden = !!p;
+    card.hidden = !p;
+    if (!p) { card.innerHTML = ''; return; }
+    const lines = [];
+    const r = State.projectReport, below = State.projectBelow;
+    if (State.meshData && r) {
+      const m = Math.round((1 - (r.unmatched || 0)) * 100);
+      const warn = r.unmatched > 0.05;
+      lines.push(`<div class="pc-line${warn ? ' warn' : ''}">This model: ${m}% matches the project${warn ? ' — some ground here wasn’t in the area the project was built from' : ''}</div>`);
+    }
+    if (State.meshData && below && below.share > 0.002) {
+      lines.push(`<div class="pc-line warn">${(below.share * 100).toFixed(1)}% of this model sits up to ${Math.round(below.depth)} m below the project base and is printed flat at the base.</div>`);
+    }
+    const n = (p.models || []).length;
+    lines.push(`<div class="pc-line">${n ? `${n} model${n === 1 ? '' : 's'} exported · last ${new Date(Math.max(...p.models.map(m => m.at))).toLocaleDateString()}` : 'No models exported yet'}</div>`);
+    card.innerHTML = `
+      <div class="pc-head"><span class="pc-name">${this._esc(p.name)}</span><span class="pc-lock">Locked</span></div>
+      <div class="pc-meta">${this._esc(this._meta(p))}</div>
+      <div class="pc-sw">${this._swatches(p)}</div>
+      ${lines.join('')}
+      <div class="pc-line" style="color:var(--text-4);font-size:10.5px;">Color, print size, vertical scale, base height and resolution are set by the project.</div>`;
+  },
+
+  openDialog() {
+    this.renderDialog();
+    document.getElementById('project-modal').classList.add('open');
+    setTimeout(() => document.getElementById('proj-name')?.focus(), 30);
+  },
+  closeDialog() { document.getElementById('project-modal').classList.remove('open'); },
+
+  FROM: {
+    neighbours: ['This area and its neighbours', 'Reads a 3×3 block around the selection. Best for quads: every neighbour’s terrain gets a colour.'],
+    area:       ['This area only', 'Reads just the selection. Fine when the whole project is this one area.'],
+    model:      ['The current model', 'Locks exactly what you generated last, with no new download. Neighbours may hold terrain it never saw.'],
+  },
+  renderDialog() {
+    const from = document.getElementById('proj-from');
+    if (from) from.innerHTML = Object.entries(this.FROM).map(([k, [label, hint]]) => `
+      <button type="button" class="radio-row${k === this._from ? ' selected' : ''}" onclick="Project._from='${k}';Project.renderDialog()">
+        <span class="rr-ring"><i></i></span>
+        <span class="rr-label">${label}<span style="display:block;font-size:10.5px;font-weight:400;color:var(--text-4);margin-top:2px;">${hint}</span></span>
+      </button>`).join('');
+    const list = document.getElementById('proj-list');
+    if (!list) return;
+    list.innerHTML = this._list.length ? this._list.map(p => `
+      <div class="proj-row${this.active && this.active.id === p.id ? ' on' : ''}">
+        <div class="pr-sw">${this._swatches(p)}</div>
+        <div class="pr-main"><div class="pr-name">${this._esc(p.name)}</div>
+          <div class="pr-meta">${this._esc(this._meta(p))} · ${(p.models || []).length} exported</div></div>
+        <button class="btn btn-sm" onclick="Project.activate('${p.id}');Project.renderDialog()">${this.active && this.active.id === p.id ? 'Open' : 'Use'}</button>
+        <button class="btn btn-sm btn-ghost" onclick="Project.rename('${p.id}')">Rename</button>
+        <button class="btn btn-sm btn-ghost" onclick="Project.exportFile('${p.id}')">Export</button>
+        <button class="btn btn-sm btn-ghost" onclick="Project.remove('${p.id}')" aria-label="Delete ${this._esc(p.name)}">Delete</button>
+      </div>`).join('') : '<p class="hint" style="margin:0;">No projects yet.</p>';
+  },
+  async createFromDialog() {
+    const btn = document.getElementById('proj-create');
+    btn.disabled = true;
+    try {
+      this.closeDialog();
+      const rec = await this.create(document.getElementById('proj-name').value, this._from);
+      if (rec) document.getElementById('proj-name').value = '';
+    } finally { btn.disabled = false; }
+  },
+
+  // Map overlay: the project's footprint (dashed) and every exported model (filled).
+  _layer: null,
+  drawMap() {
+    if (typeof map === 'undefined' || !map) return;
+    if (this._layer) { this._layer.remove(); this._layer = null; }
+    const p = this.active;
+    if (!p) return;
+    const g = L.layerGroup();
+    const f = p.footprint;
+    if (f) L.rectangle([[f.s, f.w], [f.n, f.e]], { color: ACCENT_INK, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(g);
+    for (const m of p.models || []) {
+      L.rectangle([[m.box.s, m.box.w], [m.box.n, m.box.e]], { color: ACCENT_INK, weight: 1, fillColor: ACCENT_FILL_INK, fillOpacity: 0.18, interactive: true })
+        .bindTooltip(`${m.label || 'Model'} · exported ${new Date(m.at).toLocaleDateString()}`, { sticky: true })
+        .addTo(g);
+    }
+    this._layer = g.addTo(map);
+  },
+};
+
+// ═══════════════════════════════════════════════
+//  FILAMENTS  (the spools you own, and snapping bands to them)
+// ═══════════════════════════════════════════════
+//
+// Colours are vendor NOMINALS until the user enters a measured one: printed matte filament
+// rarely matches its marketing hex, and the preview can only be as honest as this list.
+
+const Filaments = {
+  KEY: 'terraprint-filaments-v1',
+  // [line, name, nominal hex]
+  CATALOG: [
+    ...[['Ivory White','#FFFFFF'],['Bone White','#CBC6B8'],['Desert Tan','#E8DBB7'],['Latte Brown','#D3B7A7'],['Caramel','#AE835B'],
+        ['Terracotta','#B15533'],['Dark Brown','#7D6556'],['Dark Chocolate','#4D3324'],['Lemon Yellow','#F7D959'],['Mandarin Orange','#F99963'],
+        ['Scarlet Red','#DE4343'],['Dark Red','#BB3D43'],['Apple Green','#C2E189'],['Grass Green','#61C680'],['Dark Green','#68724D'],
+        ['Ice Blue','#A3D8E1'],['Sky Blue','#56B7E6'],['Marine Blue','#0078BF'],['Dark Blue','#042F56'],['Ash Grey','#9B9EA0'],
+        ['Nardo Grey','#757575'],['Charcoal','#000000']].map(([n, h]) => ['Bambu PLA Matte', n, h]),
+    ...[['Jade White','#FFFFFF'],['Beige','#F7E6DE'],['Light Gray','#D1D3D5'],['Gray','#8E9089'],['Dark Gray','#545454'],['Black','#000000'],
+        ['Bambu Green','#00AE42'],['Mistletoe Green','#3F8E43'],['Turquoise','#00B1B7'],['Cyan','#0086D6'],['Cobalt Blue','#0056B8'],
+        ['Blue','#0A2989'],['Brown','#9D432C'],['Cocoa Brown','#6F5034'],['Bronze','#847D48'],['Gold','#E4BD68'],['Yellow','#F4EE2A'],
+        ['Orange','#FF6A13'],['Red','#C12E1F']].map(([n, h]) => ['Bambu PLA Basic', n, h]),
+    ...[['Cotton White','#EFEDE4'],['Fossil Grey','#8F8F8A'],['Charcoal Black','#2E2E2E'],['Forest Green','#2E5B3A'],
+        ['Army Dark Green','#4B5320'],['Army Light Green','#7A8450'],['Muted Green','#8BA48A'],['Savannah Yellow','#D9B65B'],
+        ['Army Brown','#6B5A3E'],['Sapphire Blue','#1F4E8C'],['Arctic Teal','#3B8C8C'],['Lava Red','#A63A2B']].map(([n, h]) => ['Polymaker PolyTerra', n, h]),
+  ],
+  _st: null,
+  _state() {
+    if (this._st) return this._st;
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) {}
+    return (this._st = st || { owned: {}, measured: {}, custom: [] });
+  },
+  _persist() { try { localStorage.setItem(this.KEY, JSON.stringify(this._st)); } catch (e) {} this._cache = null; },
+  _id(line, name) { return `${line}|${name}`; },
+  all() {
+    const st = this._state();
+    return this.CATALOG.map(([line, name, hex]) => ({ id: this._id(line, name), line, name, nominal: hex }))
+      .concat(st.custom.map(c => ({ id: c.id, line: c.line || 'Custom', name: c.name, nominal: c.hex, custom: true })))
+      .map(f => ({ ...f, hex: st.measured[f.id] || f.nominal, measured: !!st.measured[f.id], owned: !!st.owned[f.id] }));
+  },
+  owned() { return this.all().filter(f => f.owned); },
+  snapOn() { return !!document.getElementById('snap-filaments')?.checked && this.owned().length > 0; },
+
+  // Bands → owned spools, nearest in LAB, each spool used once while there are enough of them
+  // (greedy over the globally closest pairs), then nearest-with-repeats for the remainder.
+  snap(colors) {
+    const own = this.owned();
+    if (!own.length) return colors;
+    const lab = hex => rgbToLab(new Uint8Array([1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16))), 1);
+    const F = own.map(f => lab(f.hex)), C = colors.map(c => lab(c.hex));
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const pairs = [];
+    C.forEach((c, i) => F.forEach((f, j) => pairs.push([d(c, f), i, j])));
+    pairs.sort((a, b) => a[0] - b[0]);
+    const out = new Array(colors.length).fill(-1), used = new Set();
+    for (const [, i, j] of pairs) {
+      if (out[i] >= 0 || (used.has(j) && used.size < own.length)) continue;
+      out[i] = j; used.add(j);
+    }
+    return colors.map((c, i) => {
+      const f = own[out[i]];
+      return f ? { name: f.name, hex: f.hex, spool: f.id, design: c.hex } : c;
+    });
+  },
+  _cache: null,
+  apply(cfg) {
+    const p = typeof Project !== 'undefined' ? Project.active : null;
+    if (p && p.filaments && p.filaments.length === cfg.colors.length) {
+      return { ...cfg, colors: p.filaments.map(f => ({ name: f.name, hex: f.hex, spool: f.spool })) };
+    }
+    if (!this.snapOn()) return cfg;
+    const key = cfg.colors.map(c => c.hex).join(',');
+    if (!this._cache || this._cache.key !== key) this._cache = { key, colors: this.snap(cfg.colors) };
+    return { ...cfg, colors: this._cache.colors };
+  },
+
+  // ── library dialog ──
+  open() { this._filter = this._filter || (this.owned().length ? 'owned' : 'all'); this.render(); document.getElementById('filament-modal').classList.add('open'); },
+  close() { document.getElementById('filament-modal').classList.remove('open'); this._changed(); },
+  _filter: null,
+  setFilter(f) { this._filter = f; this.render(); },
+  toggleOwned(id, on) { const st = this._state(); if (on) st.owned[id] = true; else delete st.owned[id]; this._persist(); this._count(); },
+  setMeasured(id, hex) { const st = this._state(); st.measured[id] = hex; this._persist(); this.render(); },
+  clearMeasured(id) { const st = this._state(); delete st.measured[id]; this._persist(); this.render(); },
+  addCustom() {
+    const name = document.getElementById('fil-new-name').value.trim(), line = document.getElementById('fil-new-line').value.trim();
+    const hex = document.getElementById('fil-new-hex').value;
+    if (!name) { toast('Name the filament first.'); return; }
+    const st = this._state(), id = 'c' + Date.now().toString(36);
+    st.custom.push({ id, name, line: line || 'Custom', hex }); st.owned[id] = true; this._persist();
+    document.getElementById('fil-new-name').value = '';
+    this.render();
+  },
+  removeCustom(id) { const st = this._state(); st.custom = st.custom.filter(c => c.id !== id); delete st.owned[id]; delete st.measured[id]; this._persist(); this.render(); },
+  _count() {
+    const n = this.owned().length, el = document.getElementById('fil-count');
+    if (el) el.textContent = `${n} owned`;
+    const note = document.getElementById('snap-note');
+    if (note) note.textContent = n ? `${n} spools` : 'add spools';
+  },
+  _changed() {
+    this._count();
+    if (State.meshData) { try { State.meshData.printEstimate = PrintEstimate.compute(State.meshData); } catch (e) {} Ledger.render(); UI.markStale(); }
+  },
+  render() {
+    const box = document.getElementById('fil-list');
+    if (!box) return;
+    const q = (document.getElementById('fil-search')?.value || '').toLowerCase();
+    document.querySelectorAll('#fil-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === this._filter));
+    let list = this.all();
+    if (this._filter === 'owned') list = list.filter(f => f.owned);
+    if (q) list = list.filter(f => (f.line + ' ' + f.name).toLowerCase().includes(q));
+    const esc = s => Poster._esc(s);
+    const lines = [...new Set(list.map(f => f.line))];
+    box.innerHTML = list.length ? lines.map(line => `
+      <div class="fil-line">${esc(line)}</div>
+      ${list.filter(f => f.line === line).map(f => `
+        <div class="fil-row">
+          <input type="checkbox" class="check-sm" ${f.owned ? 'checked' : ''} onchange="Filaments.toggleOwned('${f.id}', this.checked)" aria-label="Own ${esc(f.name)}">
+          <span class="fil-name">${esc(f.name)}</span>
+          <span class="fil-src">${f.measured ? 'measured' : 'nominal'}</span>
+          <input type="color" value="${f.hex}" onchange="Filaments.setMeasured('${f.id}', this.value)" title="Set the colour as it actually prints" aria-label="${esc(f.name)} colour">
+          ${f.measured ? `<button class="btn btn-sm btn-ghost" onclick="Filaments.clearMeasured('${f.id}')" title="Back to the vendor colour">Reset</button>` : ''}
+          ${f.custom ? `<button class="btn btn-sm btn-ghost" onclick="Filaments.removeCustom('${f.id}')">Remove</button>` : ''}
+        </div>`).join('')}`).join('')
+      : `<p class="hint" style="margin:8px 0;">${this._filter === 'owned' ? 'No spools ticked yet — switch to All and tick what you have.' : 'Nothing matches.'}</p>`;
+    this._count();
   },
 };
 
@@ -11078,10 +11949,12 @@ const Ledger = {
     const pe = md.printEstimate;
     const bands = (pe && pe.bands) || [];
     bar.innerHTML = bands.map(b =>
-      `<span style="width:${(b.share * 100).toFixed(2)}%;background:${b.hex}" title="${b.name}"></span>`).join('');
+      `<span style="width:${(b.share * 100).toFixed(2)}%;background:${b.hex}" title="${b.name} — ${b.grams} g printed · ≈${b.purge} g purged changing to it"></span>`).join('');
     // Only the bands that carry real mass are named — a 0 g band is noise, not information.
+    // Purge goes last and dimmed: on a multi-colour print it is often MORE than the model.
     masses.innerHTML = bands.filter(b => b.grams > 0)
-      .map(b => `<span>${b.grams} g ${b.name.toLowerCase()}</span>`).join('');
+      .map(b => `<span>${b.grams} g ${b.name.toLowerCase()}</span>`).join('')
+      + (pe && pe.purge ? `<span class="led-purge" title="Flush and prime tower at ${PrintEstimate.LAYER_H} mm layers. Set the layer height in Output.">≈${pe.purge} g purge</span>` : '');
 
     figure.textContent = pe
       ? `${PrintEstimate.fmtTime(pe.hours)} · ${pe.changes.toLocaleString()} changes`
@@ -11157,7 +12030,7 @@ const Drawer = {
 
 const Inspector = {
   current: 'all',
-  TITLES: { all: 'All settings', area: 'Area', terrain: 'Terrain', color: 'Color', water: 'Water',
+  TITLES: { all: 'All settings', project: 'Project', area: 'Area', terrain: 'Terrain', color: 'Color', water: 'Water',
             features: 'Features', compose: 'Compose', output: 'Output' },
 
   groups() { return [...document.querySelectorAll('.insp-group')]; },
@@ -11259,7 +12132,8 @@ const Inspector = {
   syncChanged() {
     let total = 0;
     this.groups().forEach(g => {
-      const n = this._changed(g).length; total += n;
+      // Project-locked controls aren't the user's change to undo, so they don't count here.
+      const n = this._changed(g).filter(el => !el.disabled).length; total += n;
       const r = g.querySelector('.ig-reset');
       r.hidden = n === 0;
       r.textContent = `${n} changed · Reset`;
@@ -11279,7 +12153,8 @@ const Inspector = {
   // Put every control in a group back to its page default and fire its own handler, the same
   // way Settings.restore does, so dependent visibility and readouts follow.
   resetGroup(g) {
-    const els = this._changed(g);
+    // Locked by the open project → left alone; the project, not a reset, owns those values.
+    const els = this._changed(g).filter(el => !el.disabled);
     els.forEach(el => { if (el.type === 'checkbox') el.checked = this._default(el); else el.value = this._default(el); });
     els.forEach(el => el.dispatchEvent(new Event((el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input', { bubbles: true })));
     if (g.querySelector('#frame-style')) _syncFrameChip();
@@ -11399,6 +12274,7 @@ const ExportDialog = {
     this._renderSummary(md);
     this._renderFormats(tiling, md);
     this._renderThumb();
+    this.renderSlots();
 
     const note = document.getElementById('export-tile-note');
     const g = UI.tileGeometry();
@@ -11416,7 +12292,7 @@ const ExportDialog = {
     const s = md.repairStats, pe = md.printEstimate;
     const rows = [
       ['Mesh', `${s ? s.triangles.toLocaleString() : '—'} tri · ${s && s.ok && !s.issues.length ? 'watertight' : 'see issues'}`],
-      ['Filament', pe ? `${pe.grams} g · $${pe.cost.toFixed(2)}` : '—'],
+      ['Filament', pe ? `${pe.grams} g + ≈${pe.purge} g purge · $${pe.cost.toFixed(2)}` : '—'],
       ['Print', pe ? PrintEstimate.fmtTime(pe.hours) : '—'],
       ['AMS', pe ? `${pe.colors} colors · ${pe.changes.toLocaleString()} changes` : '—'],
     ];
@@ -11451,6 +12327,82 @@ const ExportDialog = {
   pick(fmt) {
     this.format = fmt;
     if (State.meshData) this._renderFormats(document.getElementById('tiling-enable')?.checked, State.meshData);
+    this.renderSlots();
+  },
+
+  // ── AMS slots ──
+  // One row per printed colour (filament bands, the photo base, frame ink). Assignments are kept
+  // per colour — in the open project when there is one, so every quad loads the same spool in
+  // the same slot — and a pick that takes an occupied slot swaps the two.
+  SLOT_KEY: 'terraprint-slots-v1',
+  _slotStore() {
+    if (Project.active) return (Project.active.slots = Project.active.slots || {});
+    if (!this._slots) { try { this._slots = JSON.parse(localStorage.getItem(this.SLOT_KEY) || '{}'); } catch (e) { this._slots = {}; } }
+    return this._slots;
+  },
+  _slotSave() {
+    if (Project.active) Project._save();
+    else try { localStorage.setItem(this.SLOT_KEY, JSON.stringify(this._slots || {})); } catch (e) {}
+  },
+  _colors(md) {
+    const out = [], seen = new Set();
+    const add = (name, hex, grams) => { const k = hex.toLowerCase(); if (seen.has(k)) { const o = out.find(x => x.hex === k); if (grams) o.grams += grams; return; } seen.add(k); out.push({ name, hex: k, grams: grams || 0 }); };
+    const pe = md && md.printEstimate;
+    const photo = (document.getElementById('adv-colors-on')?.checked) && ['satellite', 'hybrid', 'landcover'].includes(document.getElementById('adv-source')?.value);
+    if (photo) add('Base', document.getElementById('sat-base-color')?.value || '#444444', 0);
+    for (const b of (pe && pe.bands) || []) add(b.name, b.hex, b.grams);
+    if (document.getElementById('frame-enable')?.checked) { add('Frame', '#2B2B2B', 0); add('Frame text', '#F5F5F5', 0); }
+    return out;
+  },
+  _assigned(colors) {
+    const st = this._slotStore(), cap = 4 * (parseInt(document.getElementById('ams-units')?.value) || 1);
+    // Keep a colour's remembered slot only if it fits the AMS and no earlier colour took it;
+    // everything else takes the lowest free slot.
+    const used = new Set();
+    for (const c of colors) { const v = st[c.hex]; if (v && v <= cap && !used.has(v)) used.add(v); else st[c.hex] = 0; }
+    let next = 1;
+    for (const c of colors) {
+      if (st[c.hex]) continue;
+      while (used.has(next)) next++;
+      st[c.hex] = next; used.add(next);
+    }
+    return { st, cap };
+  },
+  renderSlots() {
+    const wrap = document.getElementById('export-ams');
+    if (!wrap) return;
+    const md = State.meshData;
+    wrap.hidden = !(md && (this.format === '3mf' || this.format === 'tiles'));
+    if (wrap.hidden) return;
+    const colors = this._colors(md), { st, cap } = this._assigned(colors);
+    const opts = n => Array.from({ length: Math.max(cap, n) }, (_, i) => `<option value="${i + 1}">Slot ${i + 1}${i + 1 > cap ? ' (no AMS)' : ''}</option>`).join('');
+    document.getElementById('export-slots').innerHTML = colors.map(c => `
+      <div class="slot-row">
+        <span class="sr-sw swatch" style="background:${c.hex}"></span>
+        <span class="sr-name">${Poster._esc(c.name)}</span>
+        <span class="sr-g">${c.grams ? c.grams + ' g' : ''}</span>
+        <select onchange="ExportDialog.setSlot('${c.hex}', this.value)" aria-label="AMS slot for ${Poster._esc(c.name)}">${opts(st[c.hex])}</select>
+      </div>`).join('');
+    colors.forEach((c, i) => { const sel = document.querySelectorAll('#export-slots select')[i]; if (sel) sel.value = st[c.hex]; });
+    const over = colors.length > cap;
+    const note = document.getElementById('export-slot-note');
+    note.textContent = over
+      ? `${colors.length} colours but ${cap} AMS slots — add an AMS in Output, or use fewer colours.`
+      : (Project.active ? `Saved with “${Project.active.name}”, so every model in the project uses the same slots.` : 'Remembered for next time.');
+    note.style.color = over ? 'var(--warn, #E0B35A)' : '';
+    this._slotSave();
+  },
+  setSlot(hex, v) {
+    const st = this._slotStore(), slot = parseInt(v);
+    const other = Object.keys(st).find(k => k !== hex && st[k] === slot);
+    if (other) st[other] = st[hex];
+    st[hex] = slot;
+    this._slotSave(); this.renderSlots();
+  },
+  slotMap() {
+    if (!document.getElementById('export-bambu')?.checked || !State.meshData) return null;
+    const colors = this._colors(State.meshData);
+    return { ...this._assigned(colors).st };
   },
 
   // A still of the model at the current camera. The renderer has no preserveDrawingBuffer,
@@ -12094,6 +13046,8 @@ function initApp() {
   try { Preview.init(); } catch (e) { console.warn('3D preview unavailable (WebGL):', e && e.message); }
   Settings.restore();   // after MapModule.init so setBaseImagery targets a live map
   Settings.attach();
+  Filaments._count();
+  Project.init();        // after restore: an open project re-applies and locks its settings
   Inspector.init();
   Workspace.init();
 
