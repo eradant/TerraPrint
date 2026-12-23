@@ -30,7 +30,7 @@ Export Options:
 -3MF (Multicolor - multi object)
 
 Additional Tools:
-Frames/Cards/Shadow box options
+Printed poster to mount the model on
 
 
 

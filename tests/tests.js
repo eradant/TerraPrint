@@ -52,6 +52,7 @@ async function suite(only, report) {
   };
   const photo = (la, lo) => { const d = dist(la, lo); return d < 0.3 ? [150, 130, 110] : d < 0.7 ? [95, 90, 60] : [35, 50, 25]; };
   Satellite.fetch = async (b, res) => {
+    if (world.offline) return null;
     const rgb = new Uint8Array(res * res * 3);
     sample(b, res, (la, lo, i) => rgb.set((world.photo || photo)(la, lo), i * 3));
     return { width: res, height: res, rgb, missing: 0, total: 1 };
@@ -67,16 +68,25 @@ async function suite(only, report) {
     sample(b, res, (la, lo, i) => { if (dist(la, lo) < 0.32) f[i] = 300; });
     return f;
   };
+  // Trees 30 m tall on the west half; rock units in three north-south strips.
+  Canopy.fetch = async (b, res) => { const m = new Uint8Array(res * res); sample(b, res, (la, lo, i) => { m[i] = lo < 10.05 ? 30 : 0; }); return m; };
+  const T_ = k => Geology.TYPES.findIndex(t => t.key === k);
+  Geology.fetch = async (b, res) => {
+    const ids = new Int16Array(res * res);
+    sample(b, res, (la, lo, i) => { ids[i] = lo < 10.03 ? 0 : lo < 10.06 ? 1 : la < 40.07 ? 2 : 3; });
+    return { kind: 'geology', width: res, height: res, ids, sources: ['Test survey'],
+      units: [{ type: T_('loose'), sub: 'Alluvium', age: 0.01 }, { type: T_('basalt'), sub: 'Old flow', age: 15 }, { type: T_('granite'), sub: 'Batholith', age: 120 }, { type: T_('granite'), sub: 'Stock', age: 90 }] };
+  };
   window.confirm = () => true;
   let files = []; const realDownload = downloadBlob; downloadBlob = (blob, name) => files.push({ blob, name });
   let toasts = []; const realToast = toast; toast = (m, o) => { toasts.push(String(m)); realToast(m, o); };
 
   const base = {
-    'mesh-res': '128', 'print-size': '150', 'vert-exag': '2', 'base-height': '4', 'step-mode': false, 'adv-colors-on': true, 'adv-count': '4',
-    'adv-source': 'satellite', 'color-source': 'satellite', 'sat-base-auto': true, 'sat-detail': '5', 'sat-deshade': '0', 'sat-autolevels': false, 'sat-high': '0',
+    'mesh-res': '128', 'print-size': '150', 'vert-exag': '2', 'base-height': '4', 'step-mode': false, 'adv-count': '4',
+    'color-source': 'satellite', 'sat-base-auto': true, 'sat-detail': '5', 'sat-deshade': '0', 'sat-autolevels': false,
     'winter-on': false, 'snowline': '1800', 'water-detect': true, 'river-recess': '0', 'drain-lakes': false, 'drain-floor': 'water', 'buildings-enable': false,
-    'bnd-engrave': false, 'frame-enable': false, 'snap-filaments': false, 'ams-units': '1', 'layer-height': '0.2', 'export-bambu': true, 'export-bambu-settings': true,
-    'poster-title': '', 'frame-title': '', 'tiling-enable': false,
+    'bnd-engrave': false, 'snap-filaments': false, 'layer-height': '0.2', 'export-bambu': true, 'export-bambu-settings': true,
+    'relief-boost': '0', 'forest-texture': '0', 'geo-strata': true, 'export-zaa': false, 'sat-depth': '2.5', 'poster-title': '', 'tiling-enable': false,
   };
   const select = (shape = 'rect', b = [[S, W], [N, E]]) => {
     State.selectedBounds = L.latLngBounds(b); State.selectionShape = shape; State.boundaryPoly = null; State.customRect = null;
@@ -124,12 +134,12 @@ async function suite(only, report) {
   const T = [];
   const test = (name, fn) => T.push([name, fn]);
 
-  for (const mode of ['satellite', 'hybrid', 'landcover', 'elevation']) for (const shape of ['rect', 'circle'])
+  for (const mode of ['satellite', 'hybrid', 'landcover', 'geology', 'offline']) for (const shape of ['rect', 'circle'])
     test(`every part is closed: ${mode}, ${shape}`, async () => {
-      const md = await build({ water: lake }, { 'adv-source': mode, 'color-source': mode }, shape);
+      const md = await build({ water: lake, offline: mode === 'offline' }, { 'color-source': mode === 'offline' ? 'satellite' : mode }, shape);
       ok(parts(md).length > 1, 'more than one part'); sound(parts(md), mode); ok(md.repairStats.ok, md.repairStats.issues.join());
     });
-  test('every part is closed: contour steps', async () => { sound(parts(await build({}, { 'adv-source': 'elevation', 'color-source': 'elevation', 'step-mode': true })), 'steps'); });
+  test('every part is closed: contour steps', async () => { for (const offline of [false, true]) sound(parts(await build({ offline }, { 'step-mode': true })), 'steps'); });
 
   test('flat underside keeps the shape on ragged outlines', async () => {
     const n = 40, mesh = { gridW: n, gridH: n, meshW: 100, meshH: 100, vertices: new Float32Array(n * n * 3), shapeMask: new Uint8Array(n * n) };
@@ -148,14 +158,15 @@ async function suite(only, report) {
   });
   test('worker and page build the same model', async () => {
     const a = await build({ water: lake }); eq(MeshWorker.last, 'worker', 'ran in');
+    const tints = State.colorCapture.tints; ok(parts(a).every(p => p.name === 'Water' || tints.includes(p.hex)), 'printed colours are the photo’s: ' + parts(a).map(p => p.hex));
     const u = MeshWorker.usable; MeshWorker.usable = () => false;
     let b; try { b = await build({ water: lake }); } finally { MeshWorker.usable = u; }
     const sig = md => parts(md).map(p => p.name + p.hex + p.solid.t.length + ':' + p.solid.v.reduce((x, y) => x + y, 0)).join();
     eq(sig(a), sig(b), 'parts');
   });
 
-  test('drained lake in tiles stays on the plate', async () => {
-    const z = await tiles({ water: lake, drain: true }, { 'drain-lakes': true, 'adv-source': 'elevation', 'color-source': 'elevation' });
+  for (const offline of [false, true]) test(`drained lake in tiles stays on the plate${offline ? ', no imagery' : ''}`, async () => {
+    const z = await tiles({ water: lake, drain: true, offline }, { 'drain-lakes': true });
     eq(Object.keys(z).length, 4, 'tiles');
     for (const n in z) { sound(z[n].list, n); ok(Math.min(...z[n].list.map(p => audit(p.solid).minZ)) < 0.01, n + ' rests on the plate'); }
     ok(!toasts.some(t => /Check before/.test(t)), toasts.join(' | '));
@@ -182,8 +193,8 @@ async function suite(only, report) {
     ok((surface(md, e => e > 2100)[top] || 0) > 50, 'snow on the peak');
     ok(new Set(parts(md).map(p => p.hex)).size <= 4, 'fits four filaments');
   });
-  test('winter: elevation colours start snow at the snowline', async () => {
-    const md = await build({}, { 'winter-on': true, snowline: '2000', 'adv-source': 'elevation', 'color-source': 'elevation' });
+  test('winter without imagery starts snow at the snowline', async () => {
+    const md = await build({ offline: true }, { 'winter-on': true, snowline: '2000' });
     const snow = parts(md).find(p => p.name === 'Snow'), z = (2000 - md.minElev) * md.elevScale + md.baseHeight;
     ok(snow, 'has snow'); let hi = -Infinity; for (let i = 2; i < snow.solid.v.length; i += 3) hi = Math.max(hi, snow.solid.v[i]);
     let lo = Infinity; for (let i = 2; i < snow.solid.v.length; i += 3) lo = Math.min(lo, snow.solid.v[i]);
@@ -208,6 +219,10 @@ async function suite(only, report) {
     const md = await build({ photo: (la, lo) => (patch(la, lo) ? [235, 225, 205] : photo(la, lo)) });
     const b = State.colorCapture.tints.findIndex(h => parseInt(h.slice(1, 3), 16) > 190) + 1;
     ok(b > 0, 'in the palette: ' + State.colorCapture.tints); ok((surface(md)[b] || 0) > 5, 'printed');
+  });
+  test('glaciers are not water', async () => {
+    const kind = WaterDetection.TILE_SOURCES[0].kind;
+    eq(kind('water_polygons', { kind: 'glacier' }), null, 'glacier'); eq(kind('water_polygons', { kind: 'water' }), 'still', 'lake');
   });
   test('land below sea level is not water', async () => {
     const md = await build({ ground: (la, lo) => cone(la, lo) - 3000 });
@@ -241,6 +256,81 @@ async function suite(only, report) {
     ok(Math.abs(h - 26.8) < 2.7, `Diamond Lake took 26.8 h, estimated ${h.toFixed(1)}`);
   });
 
+  // ── relief boost, forest texture, geology, smooth slopes ──
+  const top = md => { let m = 0; for (let i = 2; i < md.vertices.length; i += 3) if (!md.shapeMask || md.shapeMask[(i - 2) / 3]) m = Math.max(m, md.vertices[i]); return m; };
+  const rough = d => { const n = Math.sqrt(d.length); let s = 0; for (let i = n + 1; i < d.length - n - 1; i++) s += Math.abs(4 * d[i] - d[i - 1] - d[i + 1] - d[i - n] - d[i + n]); return s; };
+  for (const shape of ['rect', 'circle']) test(`relief boost sharpens without growing the model: ${shape}`, async () => {
+    // Deep corners, outside the disc: carving toward them would lift the whole model.
+    const w = { water: lake, ground: (la, lo) => (lake(la, lo) ? 1975 : cone(la, lo) - (dist(la, lo) > 1.05 ? 400 : 0)) };
+    const a = await build(w, {}, shape), r = rough(State.elevationData.data), h = top(a);
+    const b = await build(w, { 'relief-boost': '60' }, shape), e = State.elevationData.data;
+    ok(rough(e) > r * 1.15, `detail ${rough(e) / r}`); ok(Math.abs(top(b) - h) < 0.15, `height ${h} → ${top(b)}`);
+    const lk = new Set(); b.waterMask.forEach((v, i) => { if (v) lk.add(b.vertices[i * 3 + 2].toFixed(3)); });
+    eq(lk.size, 1, 'lake levels'); sound(parts(b), 'boost');
+  });
+  test('relief boost and forest agree across a seam', async () => {
+    fresh({}, { 'relief-boost': '60', 'forest-texture': '0.8' });
+    const whole = L.latLngBounds([[S, W], [N, E]]), quarter = L.latLngBounds([[S, W], [40.05, 10.05]]), run = async (b, res) => {
+      const ed = await Elevation.fetchElevation(b, res);
+      await Relief.apply(ed, null, b, 1.2, 500, 3000); return ed.data; };
+    const a = await run(whole, 128), q = await run(quarter, 64), mm = 150 / 11132;
+    const fa = Canopy.relief(await Canopy.fetchPadded(whole, 128), whole, 128, mm), fq = Canopy.relief(await Canopy.fetchPadded(quarter, 64), quarter, 64, mm);
+    let d = 0, f = 0;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y + 64) * 128 + x, j = y * 64 + x; d = Math.max(d, Math.abs(a[i] - q[j])); f = Math.max(f, Math.abs(fa[i] - fq[j])); }
+    ok(d < 0.5, `ground differs by ${d} m`); ok(f < 0.02, `crowns differ by ${f} mm`);
+  });
+  test('forest texture stands only where trees do', async () => {
+    const a = await build({ water: lake }, {}), b = await build({ water: lake }, { 'forest-texture': '0.8' });
+    let west = 0, east = 0, wet = 0;
+    for (let i = 0; i < a.waterMask.length; i++) { const d = b.vertices[i * 3 + 2] - a.vertices[i * 3 + 2]; if (a.waterMask[i]) wet = Math.max(wet, Math.abs(d)); else if (i % 128 < 64) west = Math.max(west, d); else east = Math.max(east, Math.abs(d)); }
+    ok(west > 0.6 && west < 1.4, `crowns ${west} mm`); eq(east, 0, 'bare ground'); eq(wet, 0, 'water');
+    eq(a.pixelBands.join(''), b.pixelBands.join(''), 'colours'); sound(parts(b), 'forest');
+  });
+  test('geology: rock types, names and layers in the base', async () => {
+    const md = await build({}, { 'color-source': 'geology', 'base-height': '10', 'adv-count': '8' }), p = parts(md);
+    sound(p, 'geology');
+    for (const n of ['Loose deposits', 'Basalt', 'Other granite', 'Batholith (granite)', 'Other granite layer', 'Loose deposits layer']) ok(p.some(q => q.name === n), `${n} missing: ${p.map(q => q.name)}`);
+    const z = n => Math.max(...p.find(q => q.name === n).solid.v.filter((v, i) => i % 3 === 2));
+    ok(z('Batholith (granite) layer') < z('Basalt layer') && z('Basalt layer') < z('Loose deposits layer'), 'oldest rock lowest');
+    const vol = l => l.reduce((x, q) => x + SolidCheck.solid(q.solid).volume, 0), under = p.filter(q => q.stratum || q.name === 'Base');
+    set({ 'geo-strata': false }); const plain = parts(md);
+    ok(!plain.some(q => q.stratum), 'layers off'); ok(Math.abs(vol(under) - vol(plain.filter(q => q.name === 'Base'))) < 1, 'layers fill the base exactly');
+    const thin = parts(await build({}, { 'color-source': 'geology', 'base-height': '4' })); sound(thin, 'thin base');
+    eq(thin.filter(q => q.stratum).length, 3, 'layers a 4 mm base has room for');
+  });
+  test('geology tiles share one set of rocks', async () => {
+    // Each tile's own rocks would sort into other groups: one corner has only granites and basalt, enough colors to split the granites.
+    const real = ThreeMFExport.generate, seen = {}; let z;
+    ThreeMFExport.generate = function (md, o) { for (const p of parts(md)) (seen[p.name.replace(/ layer$/, '')] ??= new Set()).add(p.hex); return real.call(this, md, o); };
+    try { z = await tiles({ water: lake }, { 'color-source': 'geology', 'base-height': '10', 'adv-count': '4' }); } finally { ThreeMFExport.generate = real; }
+    eq(Object.keys(z).length, 4, 'tiles');
+    for (const n in z) sound(z[n].list, n);
+    const whole = [...State.advNames].sort().join();
+    eq(Object.keys(seen).filter(k => k !== 'Base').sort().join(), whole, 'rocks'); for (const k in seen) eq(seen[k].size, 1, k + ' colors');
+  });
+  test('rock names sort into the right types', async () => {
+    for (const [key, p] of [
+      ['ba', { name: 'Late High Cascade Volcanics; Mt. McLoughlin Volcano', descrip: 'Basaltic andesite of Mt. McLoughlin; lava flows', best_age_top: 0.1 }],
+      ['loose', { name: 'Quaternary surficial deposits; Glacial deposits', lith: 'Major: {mixed glacial sediment}' }],
+      ['sed', { name: 'Clarno Formation', lith: 'Major: {fluviatile gravel, tuffaceous matrix}', best_age_top: 33 }],
+      ['sed', { name: 'John Day Formation', lith: 'Major: {tuffaceous claystone, buff} Minor: {vitric tuff}', best_age_top: 20 }],
+      ['ash', { name: 'Mazama Volcano; Mazama Ash', lith: 'Major: {lithic ignimbrite; rhyodacite}' }],
+      ['lime', { name: 'Martin Bridge Formation', lith: 'Major: {fossiliferous limestone; weathering: fine calcite gravel}', best_age_top: 220 }],
+      ['granite', { name: 'Wallowa Batholith', lith: 'Major: {tonalite}', best_age_top: 120 }], ['volc', { name: '', lith: 'volcanic rocks' }], ['other', { name: '', lith: '' }],
+    ]) eq(Geology.TYPES[Geology.typeOf(p)].key, key, p.name || p.lith);
+  });
+  test('smooth slopes writes a file OrcaSlicer accepts', async () => {
+    const md = await build({}), cfg = async on => {
+      set({ 'export-zaa': on });
+      const { blob } = await ThreeMFExport.generate(md, { slots: ExportDialog.slotMap(), bambu: BambuProject.opts() }), z = await JSZip.loadAsync(blob);
+      return [JSON.parse(await z.file('Metadata/project_settings.config').async('string')), await z.file('3D/3dmodel.model').async('string')];
+    };
+    const [a, ax] = await cfg(false), [b, bx] = await cfg(true);
+    eq(a.zaa_enabled, undefined, 'off'); ok(ax.includes('BambuStudio-02.06'), 'usual version when off');
+    eq(b.zaa_enabled, '1', 'on'); ok(bx.includes('BambuStudio-02.04'), 'version Orca 2.4 opens');
+    eq([b.tree_support_wall_count, b.raft_first_layer_expansion].join(), '0,2', 'values Orca rejects');
+  });
+
   test('a title typed elsewhere names nothing here', async () => {
     fresh({}); const q = Geocode.lastName; Geocode.lastName = Geocode.lastQuery = '';
     const type = v => { $('poster-title').value = v; $('poster-title').dispatchEvent(new Event('input', { bubbles: true })); };
@@ -249,6 +339,27 @@ async function suite(only, report) {
     await build({}, {}); select('rect', [[45, 5], [45.1, 5.1]]); $('poster-title').value = 'Crater Lake';
     await ThreeMFExport.generate(State.meshData, { slots: {}, bambu: BambuProject.opts() }).then(r => read3mf(r.blob)).then(r => ok(!/Crater/.test(r.xml), 'title inside the file'));
     type(''); Geocode.lastName = q;
+  });
+  test('no imagery: even elevation bands that fit one AMS', async () => {
+    await build({ photo: () => [200, 40, 40] }); const red = State.bandTints[0];
+    const md = await build({ offline: true, water: (la, lo) => la < 40.01 }), p = parts(md);
+    ok(toasts.some(t => /unavailable/.test(t)), 'says so'); eq(p.map(q => q.name).join(), 'Water,Tint 1,Tint 2,Tint 3', 'bands');
+    ok(!p.some(q => q.hex === red), 'no colours from the last model'); eq(ExportDialog._colors(md).length, 4, 'filaments');
+    eq(State.bandLimits.join(), [1, 2].map(i => Math.round((md.minElev + i / 3 * (md.maxElev - md.minElev)) / 10) * 10).join(), 'limits');
+    await build({}); ok(photoColorMode() && !State.elevColor, 'the next build is back to normal');
+  });
+  test('settings and projects from before the panel was cut down still load', async () => {
+    const old = { 'color-source': 'elevation', 'adv-source': 'elevation', 'adv-colors-on': true, 'adv-color-1': '#ff0000', 'adv-thresh-1': '900', 'sat-cap': '60', 'water-slope': '20', 'ams-units': '1',
+      'frame-enable': true, 'frame-title': 'Old Peak', 'frame-subtitle': 'Somewhere', 'poster-title': '', 'poster-subtitle': '', 'print-size': '170', 'sat-detail': '8' };
+    fresh({}); $('poster-subtitle').value = '';
+    ok(await Settings.importFile(new File([JSON.stringify(old)], 'old.json')), 'accepted');
+    eq($('color-source').value, 'satellite', 'source'); eq($('print-size').value, '170', 'print size'); eq($('sat-detail').value, '8', 'detail');
+    eq($('poster-title').value, 'Old Peak', 'poster title'); eq($('poster-subtitle').value, 'Somewhere', 'poster subtitle');
+    $('poster-subtitle').value = ''; set(base); select();
+    Project._list.unshift({ id: 'old1', name: 'Old', kind: 'elevation', count: 3, controls: { ...old, 'poster-title': 'Mine' }, datum: null, color: null, models: [] });
+    Project.activate('old1', { quiet: true }); eq($('color-source').value, 'satellite', 'project source'); eq($('poster-title').value, 'Mine', 'a poster title of its own stays');
+    await UI.generateModel(); ok(State.meshData.satellite, 'photo colours'); sound(parts(State.meshData), 'old project');
+    Project.activate('', { quiet: true }); Project._list = Project._list.filter(p => p.id !== 'old1'); Project._save();
   });
   test('settings file round trip', async () => {
     fresh({}, { 'print-size': '185', snowline: '2150', 'winter-on': true, 'sat-detail': '9' });

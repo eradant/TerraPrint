@@ -53,27 +53,34 @@ Rough pipeline order:
    `UI.updateSelectionInfo`, restored in `initApp`; `#q=46121-G7` for a USGS quad).
    `Quads` (USGS 7.5′ quad grid overlay from the carto.nationalmap.gov map-index service; a picked
    quad is an exact-bounds rect selection plus `State.quad`, honoured only while `Quads.active()`
-   matches the selection; caps Print size at 220 mm and feeds frame/poster titles + filenames).
+   matches the selection; caps Print size at 220 mm and feeds poster titles + filenames).
 3. **Fetching**: `Elevation` (AWS Terrarium PNG tiles → Float32 heightmap; `terrainZoomForBounds`
    picks z11–z15 by selection span), `Satellite` (basemap RGB extraction), `Landcover`
    (Esri/Impact Observatory Sentinel-2 LULC), `WaterDetection` (OSM vector tiles via `MVT`:
    VersaTiles, then OpenFreeMap, then Overpass; tiles also supply `oceanMask`, which replaces
    the 0.5 m sea-level threshold in MeshGen; `riverSurface` then gives mapped rivers a
    downhill-only surface recessed `#river-recess` layers, on the grid before MeshGen),
+   `Geology` (Macrostrat units → rock types; `group` shares out the filaments, `mesh.geoStrata` drives the
+   rock layers in the base), `Canopy` (forest texture: Meta canopy height read from COGs by byte range),
    `Bathymetry` (drained lakes: floor surveys cut into Terrarium tiles under `docs/bathy/` by
    `tools/bathy_tiles.py`, listed in `docs/bathy/index.json`, spliced in before the series datum), `Buildings` (OSM), `Gpx`, `Boundaries`.
    All map tiles load through `loadTileImage` (retry + backoff). All Overpass queries go through
    `Boundaries._overpass` (mirror fallback, max 2 concurrent). `UI._buildMeshForBounds` starts
    every layer fetch concurrently; Overpass water detection is usually the slowest by far.
+   `Relief` (relief boost) edits the finished grid before the datum and lake steps; `Canopy.relief` never
+   touches the grid but travels as `elevationData.canopyMm`, added to vertex z only, so colour and water
+   logic see true ground. Both read past the edges so tiles and project quads agree at a seam.
 4. **Color science**: `kmeansRGB`, `rgbToLab`, `adjustExposure`, `bilateralRGB`, `slicLabels`,
    `classifyLandcover`, band config helpers (`getBandConfig`, `ADV_DEFAULT_COLORS`,
-   `winterizeBands`, `applyFramePreset`).
+   `winterizeBands`). `colorSource()` is the chosen source; the land tints a generate picks live in
+   `State.bandTints`. With no imagery the build falls back to elevation bands (`State.elevColor`,
+   `State.bandLimits`); that is not a user choice.
 5. **Mesh + export**: `MeshGen` (elevation grid → watertight per-band meshes with base, walls,
-   optional stepping/tiling/frames; runs in a Web Worker via `MeshWorker`, see below), `MeshRepair`, `STLExport` (single-color single-object),
+   optional stepping/tiling; runs in a Web Worker via `MeshWorker`, see below), `MeshRepair`, `STLExport` (single-color single-object),
    `ThreeMFExport` (multi-color multi-object with per-band color overlap governed by
    `COLOR_OVERLAP_MM` / `CAP_BASE_OVERLAP_MM`).
 6. **UI + preview**: `Preview` (three.js scene), `UI` (panel wiring, generate/export handlers),
-   `Paint` (water paint + color-correct modal), `Advanced` (per-band elevation thresholds).
+   `Paint` (water paint + color-correct modal), `Advanced.sync` (which color controls show).
 
 **`MeshWorker`** runs `MeshGen.generate` in a Web Worker built from the page's own inline
 script, so the page stays responsive and Cancel terminates the job. The worker has no DOM: it
@@ -96,7 +103,10 @@ current selection; name files and models through `Titles.place()`, not the input
 **`DOCS`** (just above `Intro`) is the documentation for every setting: one entry per setting or
 family, keyed by control ids. It drives the hover tooltips (`Docs.initTips` tags each control and
 its label with `data-doc` and drops the native `title`) and the Docs view (defaults and ranges are
-read live from the controls). When you add, rename or change a setting, update its entry; in the
+read live from the controls). The panel was cut from 103 settings to 49 in December 2026: printed frames, edge text and cards are
+gone (titles and legends belong to the poster), and seldom-used knobs became constants. Think hard
+before adding one back. When you remove or rename a setting, old saved settings and projects pass
+through `Settings._upgrade`. When you add, rename or change a setting, update its entry; in the
 console, every id from `Inspector._fields(document.getElementById('side-panel'))` should resolve
 via `Docs.forControl(id)`.
 

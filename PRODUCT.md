@@ -12,7 +12,7 @@ web
 
 A single maker/hobbyist — the project's owner — printing multi-color terrain models on an
 AMS-equipped 3D printer. Context: iterating between the browser (select an area, tune color and
-composition settings, generate) and the slicer (slice, inspect, print), often over multiple rounds
+terrain settings, generate) and the slicer (slice, inspect, print), often over multiple rounds
 until a model is display-worthy. Fluent in slicer software; expects tool-grade density and
 responsiveness, not hand-holding.
 
@@ -27,7 +27,7 @@ outcome, and anything that requires manual slicer surgery is a defect.
 ## Positioning
 
 The full pipeline in one page: search → select → color → refine (paint, color-correct, snow) →
-compose (frame, card, edge text, route, tiles) → export — entirely client-side, no signup, no
+route, tiles → export, with a printed poster to mount it on — entirely client-side, no signup, no
 backend.
 
 ## Brand Personality
