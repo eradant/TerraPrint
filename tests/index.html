@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>TerraPrint tests</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; max-width: 900px; }
+  li { margin: 2px 0; } .pass::marker { content: "✓ "; color: #18794e; } .fail::marker { content: "✗ "; color: #c0392b; }
+  .fail { color: #c0392b; white-space: pre-wrap; } iframe { width: 1200px; height: 700px; position: absolute; left: -5000px; }
+</style>
+<h1>TerraPrint tests</h1>
+<p>Runs the real page (<code>docs/index.html</code>) on made-up terrain, so no map service is contacted for the
+models. Serve the repository root (<code>python3 -m http.server 8000</code>) and open <code>/tests/</code>.
+Your saved settings are put back when it finishes. <code>?only=text</code> runs matching tests.</p>
+<p id="sum">Loading…</p>
+<ol id="out"></ol>
+<iframe id="app" src="../docs/index.html"></iframe>
+<script src="tests.js"></script>
+</html>

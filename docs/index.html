@@ -2302,6 +2302,7 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
     </div>
     <div class="insp-foot">
       <span id="drawer-pending" class="mono"></span>
+<button class="btn btn-sm btn-ghost" onclick="Settings.pickFile()" title="Load a settings file saved with an export">Load…</button>
       <button class="btn btn-sm btn-ghost" onclick="Settings.reset()" title="Reset every setting to its default">Reset all</button>
     </div>
   </aside>
@@ -3065,6 +3066,51 @@ const Settings = {
     }
   },
 
+  // Load a settings file saved beside an export: every control it names, then the area it was for.
+  pickFile() {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = () => { if (i.files[0]) this.importFile(i.files[0]); };
+    i.click();
+  },
+  async importFile(file) {
+    let o = null;
+    try { o = JSON.parse(await file.text()); } catch (e) {}
+    const known = [...this._els()].filter(el => o && typeof o === 'object' && Object.hasOwn(o, el.id));
+    if (!known.length) { toast('That isn’t a TerraPrint settings file.', 6000); return false; }
+    if (Project.active) Project.activate('', { quiet: true });   // a project would lock its own values back
+    this.save();
+    const saved = JSON.parse(localStorage.getItem(this.KEY) || '{}');
+    let skipped = 0;
+    for (const el of known) {
+      const v = o[el.id];
+      const ok = el.type === 'checkbox' ? typeof v === 'boolean'
+        : el.tagName === 'SELECT' ? [...el.options].some(x => x.value === String(v))
+        : el.type === 'color' ? /^#[0-9a-f]{6}$/i.test(v)
+        : typeof v === 'string' || typeof v === 'number';
+      if (ok) saved[el.id] = el.type === 'checkbox' ? v : String(v); else skipped++;
+    }
+    localStorage.setItem(this.KEY, JSON.stringify(saved));
+    this.restore();
+    UI.syncTray(); window._sweepRanges && window._sweepRanges();
+    const b = o.__bounds;
+    const area = !!b && [b.s, b.w, b.n, b.e].every(Number.isFinite) && b.s < b.n && b.w < b.e && Math.abs(b.s) < 85.06 && Math.abs(b.n) < 85.06;
+    if (area) {
+      const circle = b.shape === 'circle';
+      Permalink.select(circle
+        // A Leaflet circle's bounds are its radius in degrees on a 6371 km sphere.
+        ? L.circle([(b.s + b.n) / 2, (b.w + b.e) / 2], { ...Permalink.STYLE, radius: (b.n - b.s) / 2 * Math.PI / 180 * 6371000 })
+        : L.rectangle([[b.s, b.w], [b.n, b.e]], Permalink.STYLE), circle ? 'circle' : 'rect');
+      for (const id of Titles.IDS) if (Titles.text(id) && o.__titlesFor) Titles.typedNow(id);
+      UI.updateSelectionInfo();
+    }
+    if (State.meshData) UI.markStale();
+    if (Inspector.groups) try { Inspector.syncChanged(); } catch (e) {}
+    toast(`Loaded ${known.length - skipped} settings from ${file.name}${area ? ' and its area' : ''}. Generate to build it.`
+      + (b && b.shape === 'boundary' ? ' The park outline isn’t stored, so the area is its rectangle.' : ''), 6000);
+    return true;
+  },
+
   reset() {
     if (!confirm('Reset all settings to defaults?')) return;
     try {
@@ -3093,14 +3139,14 @@ const DOCS = [
     { key: 'pipeline', ids: [], t: 'From map to print',
       s: 'Pick an area, Generate, check the model and the filament ledger, then Export a 3MF.',
       d: [
-        'Search for a place or click a USGS quad, then draw a rectangle or circle. Generate reads elevation for the area (AWS Terrain Tiles, ~10 m in the US), the colors you chose (elevation, satellite photo or land cover) and any water, buildings, routes or boundaries, then builds one watertight solid per color.',
+        'Search for a place or click a USGS quad, then draw a rectangle or circle. Generate reads elevation for the area (AWS Terrain Tiles, ~10 m in the US), the colors you chose (elevation, satellite photo or land cover) and any water, buildings, routes or boundaries, then builds one closed solid per color. If a few satellite tiles fail to load, a note says so and that patch gets a guessed color until you generate again.',
         'The model view shows what will print. The filament ledger under it estimates grams per filament, purge, print time and the number of filament changes, at the layer height you set in Output. Moving a setting that changes the geometry dims the model until you generate again; nothing regenerates on its own.',
         'Export writes a 3MF with one object per color. With "Assign these slots in Bambu Studio" on, each color arrives already mapped to its AMS slot, and with "Include print settings" on, the file also carries your printer and process settings.',
       ] },
     { key: 'print-ready', ids: [], t: 'Print-ready',
-      s: 'Every export is meant to slice without repair: watertight, no floating parts, no gaps between colors.',
+      s: 'Every export is meant to slice without repair: closed parts, on the plate, no gaps between colors.',
       d: [
-        'Each color is its own closed solid. Neighbouring colors overlap slightly under the surface (Color overlap) so the slicer never leaves a hairline gap between them. The line under the ledger reads "watertight · no floating parts" when the check passes; if it ever doesn\'t, that is a bug worth reporting with the permalink.',
+        'Each color is its own closed solid. Neighbouring colors overlap slightly under the surface (Color overlap) so the slicer never leaves a hairline gap between them. After each generate the finished parts are checked: every one closed and right side out, no ground below the build plate, and the model resting on it. The line under the ledger reads "all 5 parts closed · on the plate" when they pass. The check does not look for thin walls or overhangs; your slicer does that. If it ever reports a problem, that is a bug worth reporting with the permalink.',
       ] },
   ] },
 
@@ -3124,7 +3170,7 @@ const DOCS = [
     { key: 'tiling', ids: ['tiling-enable', 'tile-rows', 'tile-cols'], t: 'Split into tiles',
       s: 'Cut one large selection into a grid of tiles that print separately and butt together.',
       d: [
-        'Each tile is generated at full resolution in one shared coordinate system, with the same base elevation and vertical scale, and the set exports as a ZIP of 3MF files whose edges meet flush. Use it for an area larger than the bed, or for more detail than one model\'s resolution allows.',
+        'Each tile is generated at full resolution in one shared coordinate system, with the same base elevation and vertical scale, and the set exports as a ZIP of 3MF files whose edges meet flush. Photo and land cover tiles share one palette and one set of AMS slots, taken from the model on screen or from a first pass over the whole area. Use it for an area larger than the bed, or for more detail than one model\'s resolution allows.',
       ] },
   ] },
 
@@ -3183,11 +3229,13 @@ const DOCS = [
       s: 'How small a color region may be. High keeps small patches and tight borders; low simplifies into poster-like blocks.',
       d: [
         'The photo is first grouped into small regions (superpixels) that follow its edges, from about 430 samples each at 1 to about 12 at 15, and specks smaller than the detail allows are absorbed by their neighbours. Low detail prints cleaner, with fewer one-layer specks and less travel; high detail follows the photo more closely.',
+        'A color that covers less than 5% of the land is kept wherever its patch is large enough to print (about 2.6 mm across), so a small lava flow or meadow doesn\'t lose its filament at low detail.',
       ] },
     { key: 'winter', ids: ['winter-on', 'snowline', 'snow-transition'], t: 'Winter mode',
       s: 'Adds snow above a snowline, thinning on steep faces, printed in the top color slot as white.',
       d: [
-        'Snow covers ground above the snowline, fading in over the transition band with a dithered edge so the line doesn\'t ring the mountain like a contour. Slopes steeper than about 55° stay bare rock, as real snow does. Works in every color mode.',
+        'Snow covers ground above the snowline, fading in over the transition band with a dithered edge so the line doesn\'t ring the mountain like a contour. Slopes steeper than about 55° stay bare rock, as real snow does.',
+        'The top color slot is kept for snow, so land gets one color fewer while this is on, and ground below the snowline is never white. In elevation colors the snowline becomes the top threshold: a level edge, with no fade or bare cliffs.',
       ] },
     { key: 'adv-count', ids: ['adv-count'], t: 'Colors',
       s: 'Palette size: 4 for one AMS, 8 for two.',
@@ -3293,7 +3341,10 @@ const DOCS = [
       ] },
     { key: 'frame-text', ids: ['frame-title', 'frame-subtitle', 'frame-text-scale', 'frame-align'], t: 'Title and text',
       s: 'The words on the frame, their size and alignment. An empty title uses the place or quad name.',
-      d: [ 'Text size scales everything in the cartouche together. Very small text on a 0.4 mm nozzle loses its counters; 1× or more is safest.' ] },
+      d: [
+        'Text size scales everything in the cartouche together. Very small text on a 0.4 mm nozzle loses its counters; 1× or more is safest.',
+        'A typed title belongs to the area it was typed for. Somewhere else it no longer names your files, and Generate warns you if the frame is about to print it.',
+      ] },
     { key: 'frame-geom', ids: ['frame-width', 'frame-panel', 'frame-inset'], t: 'Frame size',
       s: 'Margin around the terrain, depth of the text panel, and how far the terrain is recessed, in mm.',
       d: [ 'Inset 0 keeps the terrain flush with the frame; a positive inset sits it in a well, which protects the edges.' ] },
@@ -3320,7 +3371,7 @@ const DOCS = [
       d: [ 'Cost counts printed filament and estimated purge.' ] },
     { key: 'layer-height', ids: ['layer-height'], t: 'Layer height',
       s: 'The layer height you will slice at. Filament changes happen per layer, so it drives the purge and time estimates.',
-      d: [ 'A 0.08 mm print has 2.5× the filament changes of a 0.20 mm one. With "Include print settings" on, the export also writes this layer height into the Bambu project.' ] },
+      d: [ 'A 0.08 mm print has 2.5× the filament changes of a 0.20 mm one, and lays the same plastic in 2.5× the passes. The time estimate counts both, at about 97 seconds a change, measured from a sliced P1S print. With "Include print settings" on, the export also writes this layer height into the Bambu project.' ] },
     { key: 'ams-units', ids: ['ams-units'], t: 'AMS',
       s: 'How many AMS slots you have. Fewer swaps fits the palette to them, and Export assigns colors to them.',
       d: [ 'One AMS has four slots. The frame and its text, buildings, routes and boundary inlays each need a slot too.' ] },
@@ -3336,6 +3387,9 @@ const DOCS = [
         'One filament profile per color from the matching spool line, flush volumes computed from the actual colors the way Studio computes them, your layer height, and the model and prime tower placed clear of each other and of the purge chute. When a large model leaves no room for the tower, the export leaves it for Studio to place.',
         'Use settings from another Bambu project to replace the built-in settings with any project you have saved in Studio.',
       ] },
+    { key: 'settings-file', ids: [], t: 'Settings file',
+      s: 'A small JSON file with every setting and the area, saved beside an export. Load… at the foot of the settings panel reads one back.',
+      d: [ 'Tick "Include settings as a sidecar JSON" when exporting. Loading one replaces the settings it names, selects its area and closes any open project; press Generate to rebuild the model. A park outline is not stored, so that area comes back as a rectangle.' ] },
     { key: 'export-flush-infill', ids: ['export-flush-infill'], t: 'Flush into infill',
       s: 'Lets Bambu Studio purge into the model\'s infill instead of the prime tower: less waste for the same colors.',
       d: [ 'Purge was about 70% of the filament on a measured multi-color terrain print, so this is the biggest single saving. It has no effect on what you see, since infill is hidden.' ] },
@@ -3646,6 +3700,11 @@ function showLoading(msg) {
     _loadingTimer = setInterval(_paintElapsed, 1000);
   }
 }
+// Progress text from a fetch. Unlike showLoading it never opens the overlay, so a request that
+// finishes after Cancel can't bring it back.
+function showProgress(msg) {
+  if (document.getElementById('loading-overlay')?.classList.contains('active')) showLoading(msg);
+}
 function hideLoading() {
   Processing.stop();
   document.getElementById('loading-overlay').classList.remove('active');
@@ -3814,21 +3873,62 @@ function loadTileImage(url, signal = null, attempts = 3) {
   })();
 }
 
+// Which place a typed title belongs to. Titles persist like every other setting, so one typed for
+// Crater Lake used to name the next mountain's files too. Each typed title remembers the area that
+// was selected when it was typed and names files only while the selection is still there; the same
+// goes for the last place search.
+const Titles = {
+  KEY: 'terraprint-title-places-v1',
+  IDS: ['poster-title', 'frame-title'],
+  _m: null,
+  _map() {
+    if (!this._m) { try { this._m = JSON.parse(localStorage.getItem(this.KEY) || '{}') || {}; } catch (e) { this._m = {}; } }
+    return this._m;
+  },
+  _save() { try { localStorage.setItem(this.KEY, JSON.stringify(this._map())); } catch (e) {} },
+  _centre() { const c = State.selectedBounds && State.selectedBounds.getCenter(); return c ? [c.lat, c.lng] : null; },
+  attach() { document.addEventListener('input', e => { if (e.target && this.IDS.includes(e.target.id)) this.typedNow(e.target.id); }); },
+  typedNow(id) { this._map()[id] = this._centre() || 'next'; this._save(); },
+  // Typed before anything was selected: it belongs to the first selection that follows.
+  bind() {
+    const c = this._centre(), m = this._map();
+    if (!c) return;
+    let hit = false;
+    for (const id of this.IDS) if (m[id] === 'next') { m[id] = c; hit = true; }
+    if (hit) this._save();
+  },
+  _near(at) {
+    const b = State.selectedBounds;
+    if (!b) return true;
+    return Array.isArray(at) && b.pad(0.5).contains([at[0], at[1]]);
+  },
+  text(id) { return (document.getElementById(id)?.value || '').trim(); },
+  // Typed for somewhere else (or before places were recorded)?
+  stale(id) { return !!this.text(id) && !!State.selectedBounds && !this._near(this._map()[id] === 'next' ? this._centre() : this._map()[id]); },
+  typed(id) { return this.stale(id) ? '' : this.text(id); },
+  // The last searched place, while the selection is still at it.
+  searched() {
+    if (!Geocode.lastName && !Geocode.lastQuery) return '';
+    const b = State.selectedBounds, k = Geocode.lastBox;
+    if (b && k && !L.latLngBounds([k[0], k[2]], [k[1], k[3]]).contains(b.getCenter())
+        && !this._near([(k[0] + k[1]) / 2, (k[2] + k[3]) / 2])) return '';
+    return Geocode.lastName || Geocode.lastQuery;
+  },
+  // Best name for the selection, or ''.
+  place() {
+    const q = Quads.active();
+    return this.typed('poster-title') || this.typed('frame-title') || (q ? `${q.name} ${q.st || ''}`.trim() : '')
+      || (State.selectionShape === 'boundary' && State.boundaryPoly?.name) || this.searched() || '';
+  },
+};
+
 // Descriptive export filename: <slug>_<printSize>mm_<date>.<ext>. Slug source, in order of
-// preference: the frame title, the last successful place search, else the selection's centre
+// preference: a title typed for this area, the quad, the place searched for, else the selection's centre
 // coordinates — so exports never pile up as identical "terrain_model" files.
 function exportName(ext, midfix = '') {
   const slugify = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
-  let slug = slugify(document.getElementById('poster-title')?.value
-                  || document.getElementById('frame-title')?.value || '');
-  if (!slug && typeof Quads !== 'undefined' && Quads.active()) {
-    const q = Quads.active();
-    slug = slugify(`${q.name} ${q.st}`);   // "mount-rainier-west-wa"
-  }
-  if (!slug && typeof State !== 'undefined' && State.boundaryPoly?.name) slug = slugify(State.boundaryPoly.name);
-  if (!slug && typeof Geocode !== 'undefined' && (Geocode.lastName || Geocode.lastQuery))
-    slug = slugify(Geocode.lastName || Geocode.lastQuery);
+  let slug = slugify(Titles.place());   // "mount-rainier-west-wa" for a quad
   if (!slug && State.selectedBounds) {
     const c = State.selectedBounds.getCenter();
     slug = `${Math.abs(c.lat).toFixed(2)}${c.lat >= 0 ? 'n' : 's'}-${Math.abs(c.lng).toFixed(2)}${c.lng >= 0 ? 'e' : 'w'}`;
@@ -3955,6 +4055,19 @@ const MapModule = {
 // (localStorage); only the geography travels. Boundary cutouts are not encoded (they depend
 // on a live OSM lookup), so the hash clears for those.
 const Permalink = {
+  STYLE: { color: ACCENT_INK, weight: 2, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 },
+  // Make a drawn layer the current selection and bring it into view.
+  select(layer, shape) {
+    drawnItems.clearLayers();
+    drawnItems.addLayer(layer);           // on the map first: L.Circle.getBounds needs projection
+    State.selectedBounds = layer.getBounds();
+    State.selectionShape = shape;
+    State.boundaryPoly = null;
+    State.customRect = layer;
+    map.fitBounds(State.selectedBounds, { padding: [40, 40] });
+    drawTileGrid();
+  },
+
   _ready: false,   // no writes until restore() has had its chance to read an incoming link
 
   write() {
@@ -3989,7 +4102,7 @@ const Permalink = {
     if (!m || !map || !drawnItems) return false;
     const v = m[2].split(',').map(Number);
     if (v.some(x => !isFinite(x))) return false;
-    const style = { color: ACCENT_INK, weight: 2, fillColor: ACCENT_FILL_INK, fillOpacity: 0.1 };
+    const style = this.STYLE;
     const okLat = x => x > -85.06 && x < 85.06, okLon = x => x >= -180 && x <= 180;
     let layer = null, shape = 'rect';
     if (m[1] === 'r' && v.length === 4 && okLat(v[0]) && okLat(v[2]) && okLon(v[1]) && okLon(v[3])
@@ -4000,14 +4113,7 @@ const Permalink = {
       shape = 'circle';
     }
     if (!layer) return false;
-    drawnItems.clearLayers();
-    drawnItems.addLayer(layer);           // on the map first: L.Circle.getBounds needs projection
-    State.selectedBounds = layer.getBounds();
-    State.selectionShape = shape;
-    State.boundaryPoly = null;
-    State.customRect = layer;
-    map.fitBounds(State.selectedBounds, { padding: [40, 40] });
-    drawTileGrid();
+    this.select(layer, shape);
     return true;
   },
 };
@@ -4062,6 +4168,7 @@ const Geocode = {
       this.lastPlace = r.display_name || '';
       this.lastName = this.lastPlace ? this.lastPlace.split(',')[0].trim() : '';
       // boundingbox = [south, north, west, east] as strings
+      this.lastBox = r.boundingbox ? r.boundingbox.map(parseFloat) : null;
       if (r.boundingbox) {
         const [s, n, w, e] = r.boundingbox.map(parseFloat);
         map.fitBounds([[s, w], [n, e]]);
@@ -4157,11 +4264,11 @@ const Elevation = {
       loaded++;
       if (!img) {
         failed++;
-        if (!quiet) showLoading(`Fetching tiles… ${loaded}/${total} (${tx},${ty} failed)`);
+        if (!quiet) showProgress(`Fetching tiles… ${loaded}/${total} (${tx},${ty} failed)`);
         return; // keep loading the rest; we abort with a count below
       }
       ctx.drawImage(img, (tx - minTX) * tileSize, (ty - minTY) * tileSize);
-      if (!quiet) showLoading(`Fetching tiles… ${loaded}/${total}`);
+      if (!quiet) showProgress(`Fetching tiles… ${loaded}/${total}`);
     };
 
     const promises = [];
@@ -4204,7 +4311,7 @@ const Elevation = {
 
     // Resample to the output grid — LINEAR in lat/lon (what the mesh/water/land-cover assume),
     // sampled at pixel CENTERS. Terrarium decode per source pixel (linear encoding).
-    if (!quiet) showLoading('Processing elevation data…');
+    if (!quiet) showProgress('Processing elevation data…');
     const outW = resolution;
     const outH = resolution;
     const elevations = new Float32Array(outW * outH);
@@ -4301,25 +4408,42 @@ const Satellite = {
       canvas.height = tilesY * tileSize;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-      const total = tilesX * tilesY; let loaded = 0, failed = 0;
+      const total = tilesX * tilesY; let loaded = 0;
+      const missing = [];
+      const tileUrl = (z, x, y) => src.url.replace('{z}', z).replace('{y}', y).replace('{x}', x);
+      const quietNull = e => { if (e && e.name === 'AbortError') throw e; return null; };
       const loadTile = async (tx, ty) => {
-        const img = await loadTileImage(src.url.replace('{z}', zoom).replace('{y}', ty).replace('{x}', tx), signal, 2)
-          .catch(e => { if (e && e.name === 'AbortError') throw e; return null; });
+        const img = await loadTileImage(tileUrl(zoom, tx, ty), signal, 3).catch(quietNull);
         loaded++;
-        if (!img) { failed++; return; }
-        ctx.drawImage(img, (tx-minTX)*tileSize, (ty-minTY)*tileSize);
-        showLoading(`Fetching imagery… ${loaded}/${total}`);
+        const X = (tx - minTX) * tileSize, Y = (ty - minTY) * tileSize;
+        if (img) ctx.drawImage(img, X, Y, tileSize, tileSize);
+        else {
+          // One zoom level up covers the same ground at half the detail: softer, but true colour.
+          const up = zoom > 0 ? await loadTileImage(tileUrl(zoom - 1, tx >> 1, ty >> 1), signal, 2).catch(quietNull) : null;
+          if (up) { const q = up.naturalWidth / 2; ctx.drawImage(up, (tx & 1) * q, (ty & 1) * q, q, q, X, Y, tileSize, tileSize); }
+          else missing.push([X, Y]);
+        }
+        showProgress(`Fetching imagery… ${loaded}/${total}`);
       };
       const promises = [];
       for (let ty = minTY; ty <= maxTY; ty++)
         for (let tx = minTX; tx <= maxTX; tx++) promises.push(loadTile(tx, ty));
       await Promise.all(promises);
 
-      // Mostly-black imagery clusters into garbage palettes; treat >20% missing tiles as
-      // unavailable so the caller falls back to elevation colours with its existing toast.
-      if (failed > total * 0.2) {
-        console.warn(`Satellite imagery: ${failed}/${total} tiles failed`);
-        return null;
+      // Missing tiles would read as black ground. Many: treat the photo as unavailable so the caller
+      // falls back to elevation colours. A few: say so, and don't let the result be cached.
+      if (missing.length) {
+        console.warn(`Satellite imagery: ${missing.length}/${total} tiles failed`);
+        if (missing.length > total * 0.2 || missing.length === total) return null;
+        // Paint the hole with the photo's mean colour, which adds no colour of its own.
+        const holes = new Set(missing.map(m => m.join())), px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let r = 0, g = 0, b = 0, k = 0;
+        for (let y = 8; y < canvas.height; y += 16) for (let x = 8; x < canvas.width; x += 16) {
+          if (holes.has([x - x % tileSize, y - y % tileSize].join())) continue;
+          const i = (y * canvas.width + x) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; k++;
+        }
+        ctx.fillStyle = `rgb(${(r / k) | 0},${(g / k) | 0},${(b / k) | 0})`;
+        for (const [X, Y] of missing) ctx.fillRect(X, Y, tileSize, tileSize);
       }
 
       const tl = Elevation.tileToBounds(minTX, minTY, zoom);
@@ -4367,7 +4491,7 @@ const Satellite = {
           if (cnt) { rgb[d] = (r / cnt) | 0; rgb[d+1] = (g / cnt) | 0; rgb[d+2] = (b / cnt) | 0; }
         }
       }
-      return { width: w, height: h, rgb };
+      return { width: w, height: h, rgb, missing: missing.length, total };
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
       console.warn('Satellite imagery fetch/read failed:', e);
@@ -4894,7 +5018,7 @@ const Landcover = {
   // unpinned, so an unpinned request silently changes when Esri publishes a new year).
   async fetch(bounds, resolution, year = null) {
     try {
-      showLoading('Fetching land cover…');
+      showProgress('Fetching land cover…');
       const s = bounds.getSouth(), w = bounds.getWest(), n = bounds.getNorth(), e = bounds.getEast();
       // exportImage bbox order is xmin,ymin,xmax,ymax = west,south,east,north.
       const url = this.LC_SERVICE
@@ -5170,7 +5294,7 @@ const WaterDetection = {
   // On failure returns nulls so ocean-only detection still works.
   async detect(bounds, resolution) {
     try {
-      showLoading('Reading map water…');
+      showProgress('Reading map water…');
       // A stalled tile server must never hold up the model: give up after 45 s and fall back.
       let timer;
       const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('map water tiles timed out')), 45000); });
@@ -5180,7 +5304,7 @@ const WaterDetection = {
       console.warn('Map water tiles unavailable, trying Overpass:', e);
     }
     try {
-      showLoading('Detecting water bodies…');
+      showProgress('Detecting water bodies…');
       return { ...(await this.overpassDetect(bounds, resolution)), oceanMask: null, source: 'Overpass' };
     } catch (e) {
       console.warn('Water detection failed, using ocean-only:', e);
@@ -5410,7 +5534,7 @@ const WaterDetection = {
     const widthPx = tags => lineW(parseFloat(String(tags.width || '').replace(',', '.')), tags.waterway);
 
     const elements = data.elements || [];
-    showLoading(`Rasterizing ${elements.length} water features…`);
+    showProgress(`Rasterizing ${elements.length} water features…`);
 
     let dropped = 0;
     for (const el of elements) {
@@ -6793,13 +6917,14 @@ function getBandConfigRaw() {
 }
 
 // Winter mode repurposes the TOP colour slot as snow white (non-mutating — the pickers and the
-// classic palette are untouched). MeshGen assigns snow pixels to this band; in satellite modes
-// the top slot is the luminance-sorted LIGHTEST cluster, so bright terrain merging into snow
-// reads naturally.
+// classic palette are untouched). In the photo modes MeshGen keeps this band free of land colours
+// and assigns snow pixels to it; in the elevation modes the snowline becomes the top threshold.
 function winterizeBands(cfg) {
   if (document.getElementById('winter-on')?.checked) {
     cfg.colors = cfg.colors.slice();
     cfg.colors[cfg.colors.length - 1] = { name: 'Snow', hex: '#F2F5F7' };
+    const line = parseFloat(document.getElementById('snowline')?.value) || 1800, last = cfg.thresholds.length - 1;
+    cfg.thresholds = cfg.thresholds.map((t, i) => i === last ? line : Math.min(t, line));
   }
   return cfg;
 }
@@ -6976,6 +7101,11 @@ const MeshGen = {
       if (tileScale.meshH    != null) meshH    = tileScale.meshH;
       if (tileScale.elevScale != null) elevScale = tileScale.elevScale;
       elevRange = maxElev - minElev;
+      // A shared datum was measured elsewhere, so this grid can hold ground below it. Never let
+      // the surface pass through the build plate: keep at least 0.8 mm under it (or the base, if
+      // that is thinner). Every tile clamps at the same height, so seams still meet.
+      const lowest = minElev - Math.max(0, baseHeight - 0.8) / elevScale;
+      for (let i = 0; i < data.length; i++) if (data[i] < lowest) data[i] = lowest;
     }
 
     // Optional engraved boundary grooves: depress the surface along protected-area boundary
@@ -7249,14 +7379,26 @@ const MeshGen = {
       // has water: water → count − 1 land colours, none → count. A project replays its own
       // count on every quad, so a quad with a lake and one without keep the same palette.
       let anyWater = false;   // a grey drained floor is not water, so it costs no water slot
-      for (let i = 0; i < w * h; i++) if (waterMask[i] && !(floorGrey && floorMask[i])) { anyWater = true; break; }
+      const inShape = i => !shapeMask || !!shapeMask[i];
+      for (let i = 0; i < w * h; i++) if (waterMask[i] && inShape(i) && !(floorGrey && floorMask[i])) { anyWater = true; break; }
       const SER = Project.lockFor(kind, numColors - 1);
+      // Winter prints the top band as snow, so that band is not a land colour: without this the
+      // lightest photo cluster landed in it and valley floors printed white.
+      const winter = !!document.getElementById('winter-on')?.checked;
       const numLandTints = (SER && Project.active && Project.active.count) ? Project.active.count
-        : (baseShared() && anyWater ? numColors - 2 : numColors - 1);
+        : Math.max(1, numColors - 1 - (baseShared() && anyWater ? 1 : 0) - (winter ? 1 : 0));
       const CAP = { kind, count: numLandTints };
       State.colorCapture = CAP;
       const landMask = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) landMask[i] = waterMask[i] ? 0 : 1;
+      // Colours are learned only from ground that prints: a circle or park cutout discards the
+      // rest of the grid, and its forests or ponds must not claim a filament.
+      let fitMask = landMask;
+      if (shapeMask) {
+        fitMask = new Uint8Array(w * h); let any = 0;
+        for (let i = 0; i < w * h; i++) if (landMask[i] && shapeMask[i]) { fitMask[i] = 1; any++; }
+        if (!any) fitMask = landMask;
+      }
       let bandColors = []; // hex per land band 1..numLandTints
       let srcRgb = null;   // CLASSIFICATION image: exposure-adjusted, optionally de-shaded
       let tintRgb = null;  // TINT image: same, minus de-shading — what the bands print as
@@ -7269,7 +7411,16 @@ const MeshGen = {
       const preparePhoto = () => {
         let base = colorImage.rgb;
         if (document.getElementById('sat-autolevels')?.checked) {
-          const L = (SER && SER.levels) ? SER.levels : levelsOf(base, w * h, 0.01, 0.99);
+          let L = SER && SER.levels;
+          if (!L) {
+            let src = base, n = w * h;
+            if (shapeMask) {
+              src = new Uint8Array(n * 3); let k = 0;
+              for (let i = 0; i < w * h; i++) if (shapeMask[i]) { src[k++] = base[i*3]; src[k++] = base[i*3+1]; src[k++] = base[i*3+2]; }
+              n = k / 3;
+            }
+            L = levelsOf(src, n, 0.01, 0.99);
+          }
           CAP.levels = L;
           base = applyLevels(base, w * h, L);
         }
@@ -7320,8 +7471,11 @@ const MeshGen = {
         const highCount = (numLandTints >= 7)
           ? (parseInt(document.getElementById('sat-high')?.value) || 0) : 0;
         const assignGlobal = () => {
-          const { centroids, refs, assign } = kmeansRGB(srcRgb, landMask, w * h, numLandTints, 12, tintRgb, tintWeight);
-          for (let i = 0; i < w * h; i++) pixelBands[i] = waterMask[i] ? 0 : (assign[i] >= 0 ? assign[i] + 1 : 1);
+          const { centroids, refs, assign } = kmeansRGB(srcRgb, fitMask, w * h, numLandTints, 12, tintRgb, tintWeight);
+          // Ground outside the cutout took no part in the fit; give it its nearest colour so the
+          // region cleanup sees sensible neighbours at the rim.
+          if (fitMask !== landMask) assignNearestRef(srcRgb, refs, w * h, waterMask, pixelBands);
+          else for (let i = 0; i < w * h; i++) pixelBands[i] = waterMask[i] ? 0 : (assign[i] >= 0 ? assign[i] + 1 : 1);
           bandColors = centroids.map(toHex);
           CAP.refs = refs;
         };
@@ -7341,14 +7495,14 @@ const MeshGen = {
         } else if (highCount >= 2 && highCount < numLandTints) {
           const kHigh = highCount, kLow = numLandTints - kHigh;
           const landElevs = [];
-          for (let i = 0; i < w * h; i++) if (!waterMask[i]) landElevs.push(origData[i]);
+          for (let i = 0; i < w * h; i++) if (fitMask[i]) landElevs.push(origData[i]);
           landElevs.sort((a, b) => a - b);
           const highFrac = 0.15;                          // high tier ≈ top 15% by area (the rock zone)
           const tHigh = landElevs[Math.floor(landElevs.length * (1 - highFrac))];
           const lowMask = new Uint8Array(w * h), highMask = new Uint8Array(w * h);
           let highN = 0;
           for (let i = 0; i < w * h; i++) {
-            if (waterMask[i]) continue;
+            if (!fitMask[i]) continue;
             if (origData[i] >= tHigh) { highMask[i] = 1; highN++; } else lowMask[i] = 1;
           }
           const minHigh = Math.max(kHigh * 30, Math.round(0.01 * w * h));
@@ -7457,7 +7611,7 @@ const MeshGen = {
         // rescales what "bright" means, which would drift those clamps off their calibration.
         const lumAt = i => 0.299*tintRgb[i*3] + 0.587*tintRgb[i*3+1] + 0.114*tintRgb[i*3+2];
         let lsum = 0, lsq = 0, ln = 0; const landElevs = [];
-        for (let i = 0; i < w * h; i++) { if (waterMask[i]) continue; const L = lumAt(i); lsum += L; lsq += L*L; ln++; landElevs.push(origData[i]); }
+        for (let i = 0; i < w * h; i++) { if (!fitMask[i]) continue; const L = lumAt(i); lsum += L; lsq += L*L; ln++; landElevs.push(origData[i]); }
         let treelineElev = Infinity, brightThr = Infinity;
         if (ln > 0) {
           const mean = lsum/ln, std = Math.sqrt(Math.max(0, lsq/ln - mean*mean));
@@ -7488,7 +7642,7 @@ const MeshGen = {
         // Allocate the land-tint budget to the largest-area classes; merge the rest into the
         // nearest kept class by palette colour. (Same scheme as land-cover mode.)
         const area = new Array(LANDCOVER_CLASSES.length).fill(0);
-        for (let i = 0; i < w * h; i++) if (adjCls[i] >= 0) area[adjCls[i]]++;
+        for (let i = 0; i < w * h; i++) if (adjCls[i] >= 0 && inShape(i)) area[adjCls[i]]++;
         const present = [];
         for (let c = 0; c < LANDCOVER_CLASSES.length; c++) if (c !== LC_WATER && area[c] > 0) present.push(c);
         present.sort((a, b) => area[b] - area[a]);
@@ -7523,7 +7677,7 @@ const MeshGen = {
         const landCls = new Int16Array(w * h);
         for (let i = 0; i < w * h; i++) {
           if (waterMask[i]) { landCls[i] = -1; continue; }
-          const c = nearestNonWater(cls[i]); landCls[i] = c; area[c]++;
+          const c = nearestNonWater(cls[i]); landCls[i] = c; if (inShape(i)) area[c]++;
         }
         const present = [];
         for (let c = 0; c < LANDCOVER_CLASSES.length; c++) if (c !== LC_WATER && area[c] > 0) present.push(c);
@@ -7553,7 +7707,21 @@ const MeshGen = {
       // true size is unknown — keep it (the margin keeps that edge away from the model). Without
       // this a region crossing a seam is merged in one quad and kept in the other.
       const keepEdge = !!State.slicAnchor;
+      // Rare colours: each palette colour covering under 5 % of the land. The Detail-scaled
+      // threshold (0.5 % of the model at the default) used to erase these outright, so a filament
+      // was chosen and then never printed. Their patches only have to be printable: about
+      // 2.6 mm square. The list is part of a project's lock, so neighbours treat a colour alike.
+      const printPx = Math.max(1, Math.round((1.5 * 1.5) / Math.max(1e-6, (meshW / w) * (meshH / h))));
+      const rare = new Uint8Array(numColors + 1);
+      if (SER) (SER.rare || []).forEach(b => { rare[b] = 1; });
+      else {
+        const c = new Float64Array(numColors + 1); let land = 0;
+        for (let i = 0; i < w * h; i++) if (fitMask[i]) { c[pixelBands[i]]++; land++; }
+        for (let b = 1; b <= numLandTints; b++) if (c[b] > 0 && c[b] < land * 0.05) rare[b] = 1;
+      }
+      CAP.rare = Array.from(rare.keys()).filter(b => rare[b]);
       const removeIslands = (minIsland) => {
+        const rareIsland = Math.min(minIsland, printPx * 3);
         for (let pass = 0; pass < 6 && minIsland > 0; pass++) {
           const lbl = new Int32Array(w * h).fill(-1);
           let changedAny = false;
@@ -7574,7 +7742,7 @@ const MeshGen = {
               }
             }
             comp++;
-            if (cells.length >= minIsland) continue;
+            if (cells.length >= (rare[color] ? rareIsland : minIsland)) continue;
             if (keepEdge && cells.some(i => { const r = (i / w) | 0, c = i % w; return r === 0 || c === 0 || r === h - 1 || c === w - 1; })) continue;
             const cnt = {};
             for (const i of cells) {
@@ -7692,7 +7860,7 @@ const MeshGen = {
           const sum = Array.from({ length: numLandTints + 1 }, () => [0, 0, 0, 0]);
           for (let i = 0; i < w * h; i++) {
             const b = pixelBands[i];
-            if (waterMask[i] || b < 1 || b > numLandTints) continue;
+            if (!fitMask[i] || b < 1 || b > numLandTints) continue;
             // Same illumination weighting as the photo path (see kmeansRGB's tintWeight):
             // average toward each region's well-lit pixels, not down the middle of its
             // illumination range.
@@ -7708,7 +7876,7 @@ const MeshGen = {
         // Land cover (classified raster, already edge-clean): keep the 3×3 despeckle +
         // Detail-scaled island removal.
         despeckle3x3(Math.max(0, Math.round((10 - detail) * 0.8))); // 1→7 … 10→0
-        removeIslands(Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * (State.marginModelPx || w * h)));
+        removeIslands(Math.max(printPx, Math.round(Math.pow(Math.max(0, 10 - detail) / 9, 1.3) * 0.011 * (State.marginModelPx || w * h))));
       }
 
       // Series: the printed tints are the locked ones (hybrid recomputes means per tile above).
@@ -7717,7 +7885,7 @@ const MeshGen = {
       CAP.names = advNames;
       {
         const cnt = new Float64Array(numLandTints + 1); let land = 0;
-        for (let i = 0; i < w * h; i++) if (!waterMask[i]) { cnt[pixelBands[i]]++; land++; }
+        for (let i = 0; i < w * h; i++) if (fitMask[i]) { cnt[pixelBands[i]]++; land++; }
         CAP.shares = Array.from(cnt, v => land ? v / land : 0);
       }
       State.projectReport = SER ? { unmatched: CAP.unmatched || 0, shares: CAP.shares, ref: SER.shares || null } : null;
@@ -7778,16 +7946,19 @@ const MeshGen = {
       for (let i = 0; i < w * h; i++) if (!waterMask[i] && f[i] > 0) pixelBands[i] = f[i];
     }
 
-    // ── Winter mode: slope-aware snow cap above the snowline (all colour modes) ─────────
+    // ── Winter mode: slope-aware snow cap above the snowline (photo and land-cover modes) ──
+    // The elevation modes build flat slabs from thresholds, so winterizeBands makes the snowline
+    // their top threshold instead.
     // Coverage rises over a feathered transition band above the snowline (Bayer-dithered so the
     // line never rings the mountain), and thins with slope — steep rock above ~55° stays bare,
     // matching real snow distribution. Snow pixels take the TOP band, which getBandConfig
     // recolours to snow white while winter is on.
-    if (document.getElementById('winter-on')?.checked) {
+    if (satellite && document.getElementById('winter-on')?.checked) {
       const snowline = parseFloat(document.getElementById('snowline')?.value) || 1800;
       const trans = Math.max(1, parseFloat(document.getElementById('snow-transition')?.value) || 150);
       const BAYER4 = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v + 0.5) / 16);
       const snowBand = numColors - 1;
+      let snowPx = 0;
       const TAN35 = Math.tan(35 * Math.PI / 180), TAN55 = Math.tan(55 * Math.PI / 180);
       for (let i = 0; i < w * h; i++) {
         if (waterMask[i]) continue;
@@ -7797,8 +7968,9 @@ const MeshGen = {
         const t = slopeTanAt(i % w, (i / w) | 0);
         if (t >= TAN55) p *= 0.1;                                       // cliffs shed snow
         else if (t > TAN35) p *= 1 - (t - TAN35) / (TAN55 - TAN35) * 0.9; // steep slopes thin out
-        if (p >= 1 || BAYER4[((i / w | 0) & 3) * 4 + ((i % w) & 3)] < p) pixelBands[i] = snowBand;
+        if (p >= 1 || BAYER4[((i / w | 0) & 3) * 4 + ((i % w) & 3)] < p) { pixelBands[i] = snowBand; snowPx++; }
       }
+      if (!snowPx) toast(`No ground here reaches the ${Math.round(snowline)} m snowline, so nothing prints as snow. Turn Winter mode off to use that colour for land.`, 7000);
     }
 
     // ── Optional boundary stippling (banded modes only) ──────────────────────
@@ -7883,7 +8055,9 @@ const MeshGen = {
     const triColors = new Uint8Array(triElevations.length);
     const terrainVertCount = w * h;
     for (let i = 0; i < triElevations.length; i++) {
-      if (triElevations[i] < 0) { triColors[i] = 0; continue; } // walls/base
+      // Terrain triangles come first; the rest are walls and base. (Testing for the walls' −1
+      // elevation instead coloured every slope below sea level as water.)
+      if (i >= 2 * (w - 1) * (h - 1)) { triColors[i] = 0; continue; }
       const ti = i * 3;
       const counts = new Array(numColors).fill(0);
       for (let k = 0; k < 3; k++) {
@@ -8120,7 +8294,7 @@ const MeshGen = {
     if (hasColorOv) {
       const tvc = w * h;
       for (let i = 0; i < triColors.length; i++) {
-        if (triElevations[i] < 0) continue;
+        if (i >= 2 * (w - 1) * (h - 1)) continue;   // walls/base
         const ti = i * 3;
         let touched = false;
         const counts = new Array(numColors).fill(0);
@@ -8211,8 +8385,8 @@ const MeshGen = {
       shapeMask,
       satellite,
       triColors,
-      triElevations,
-      triSlopes,
+      triElevations: Float32Array.from(triElevations),
+      triSlopes: Float32Array.from(triSlopes),
       pixelBands,
       vertexBands,
       waterMask,
@@ -8259,7 +8433,7 @@ const MeshRepair = {
       const n = keep.length;
       const newTri = new Uint32Array(n * 3);
       const newCol = new Uint8Array(n);
-      const newElev = new Array(n);
+      const newElev = new Float32Array(n);
       for (let j = 0; j < n; j++) {
         const i = keep[j];
         newTri[j*3]   = triangles[i*3];
@@ -8309,7 +8483,7 @@ const MeshRepair = {
         const floatRemoved = n - bigCount;
         const newTri = new Uint32Array(bigCount * 3);
         const newCol = new Uint8Array(bigCount);
-        const newElev = new Array(bigCount);
+        const newElev = new Float32Array(bigCount);
         let j = 0;
         for (let i = 0; i < n; i++) {
           if (find(i) === bigRoot) {
@@ -8455,8 +8629,7 @@ const CAP_BASE_OVERLAP_MM = 0.4;
 //  PRINT ESTIMATE  (filament / time / cost + AMS tool-change optimizer)
 // ═══════════════════════════════════════════════
 //
-// All values are estimates (≈). The time + tool-change model is calibrated to one real Bambu
-// slice (the "mtra" model: ~132 g, 253 tool changes, 12 h 33 m at 0.2 mm). Computed once per
+// All values are estimates (≈), calibrated to real Bambu slices (see T_PER_G below). Computed once per
 // generate from the height grid + per-pixel bands — never in the render path. The colour model
 // is "one full-footprint base + thin per-band caps", so tool changes are driven by how much the
 // caps overlap in elevation: photographic (satellite) colours spread across many heights (many
@@ -8470,7 +8643,12 @@ const PrintEstimate = {
   // (Diamond Lake, 150 mm, 0.08 mm layers, flush multiplier 1, flush-into-infill off:
   // 492 swaps → 112 g purge; 250 multi-colour layers → 52 g tower).
   G_PER_SWAP: 0.23, G_TOWER_PER_LAYER: 0.21,
-  T_PER_G: 0.077, T_PER_CHANGE: 0.0097,     // hours; from the mtra calibration
+  // Hours. Split out of the same Diamond Lake slice (26.8 h) by its progress markers: 13.2 h of
+  // swapping and purging over 492 changes (97 s each), and 13.6 h laying the model at a mean
+  // 0.082 mm layer. Laying time scales with 1 / layer height (same volume, longer path), so
+  // T_PER_G is stated at 0.2 mm. A second slice (132 g, 253 changes, 0.2 mm) took 12.6 h.
+  T_PER_G: 0.0885, T_PER_CHANGE: 0.0269,
+  hoursFor(grams, changes) { return grams * this.T_PER_G * (0.2 / this.LAYER_H) + changes * this.T_PER_CHANGE; },
 
   // Heightfield volume + per-band surface-Z ranges, straight from meshData (no solid rebuild).
   _scan(md) {
@@ -8558,13 +8736,13 @@ const PrintEstimate = {
     const { changes, present, perBand, multiLayers } = this._changes(bMin, bMax, n, capDepth, base, groupOf, bg);
     const grams = (vol / 1000) * this.DENSITY * this.FILL;         // mm³→cm³ × g/cm³ × fill
     const purge = changes * this.G_PER_SWAP + (present > 0 ? multiLayers * this.G_TOWER_PER_LAYER : 0);
-    const hours = grams * this.T_PER_G + changes * this.T_PER_CHANGE;
+    const hours = this.hoursFor(grams, changes);
     const kg = parseFloat(document.getElementById('filament-cost')?.value) || 25;
     const cost = grams * kg / 1000;
     // Optimizer preview at 4 colours (only meaningful when currently > 4).
     const maxZ = (md.maxElev - md.minElev) * md.elevScale + md.baseHeight;
     const changes4 = present > 4 ? this._changesForK(heights, base, maxZ, 4, capDepth) : changes;
-    const hours4 = grams * this.T_PER_G + changes4 * this.T_PER_CHANGE;
+    const hours4 = this.hoursFor(grams, changes4);
     // Per-band split for the ledger. Shares come from the same volume scan as `grams`, so the
     // bar, the per-band masses and the total are one number, never three estimates.
     // One entry per printed colour: bands the filament solver put on the same spool merge.
@@ -8781,6 +8959,55 @@ const BambuProject = {
   resetTemplate() { localStorage.removeItem(this.KEY); toast('Back to the built-in P1S settings.'); ExportDialog.renderSlots(); },
 };
 
+// The check behind the line under the ledger. It reads the solids that are exported, not the
+// single-body mesh they are cut from: every part closed (each edge shared by faces running both
+// ways) and right side out, nothing below the build plate, and something resting on it.
+const SolidCheck = {
+  // Unmatched edges and signed volume. Linear time: edges are bucketed by their lower vertex.
+  solid(s) {
+    const V = s.v, T = s.t, nv = V.length / 3, n = T.length;
+    const start = new Uint32Array(nv + 1);
+    const nxt = k => (k % 3 === 2 ? k - 2 : k + 1);
+    for (let k = 0; k < n; k++) start[Math.min(T[k], T[nxt(k)]) + 1]++;
+    for (let i = 0; i < nv; i++) start[i + 1] += start[i];
+    const fill = start.slice(0, nv), hi = new Uint32Array(n), dir = new Int8Array(n);
+    for (let k = 0; k < n; k++) {
+      const a = T[k], b = T[nxt(k)], q = fill[Math.min(a, b)]++;
+      hi[q] = Math.max(a, b); dir[q] = a < b ? 1 : -1;
+    }
+    let open = 0;
+    for (let i = 0; i < nv; i++) for (let p = start[i]; p < start[i + 1]; p++) {
+      if (!dir[p]) continue;
+      let sum = dir[p];
+      for (let q = p + 1; q < start[i + 1]; q++) if (hi[q] === hi[p]) { sum += dir[q]; dir[q] = 0; }
+      if (sum) open++;
+    }
+    let vol = 0, minZ = Infinity;
+    for (let k = 0; k < n; k += 3) {
+      const a = T[k] * 3, b = T[k + 1] * 3, c = T[k + 2] * 3;
+      vol += V[a] * (V[b+1] * V[c+2] - V[b+2] * V[c+1]) - V[a+1] * (V[b] * V[c+2] - V[b+2] * V[c]) + V[a+2] * (V[b] * V[c+1] - V[b+1] * V[c]);
+    }
+    for (let i = 2; i < V.length; i += 3) if (V[i] < minZ) minZ = V[i];
+    return { triangles: n / 3, open, volume: vol / 6, minZ };
+  },
+  all(built, mesh) {
+    const issues = []; let triangles = 0, low = Infinity;
+    for (const { name, solid } of built) {
+      const r = this.solid(solid);
+      triangles += r.triangles; low = Math.min(low, r.minZ);
+      if (r.open) issues.push(`${name}: ${r.open.toLocaleString()} open edge${r.open === 1 ? '' : 's'}`);
+      else if (!(r.volume > 0)) issues.push(`${name}: inside out or empty`);
+    }
+    // The surface itself: where it dips under the plate the solids skip the ground, a hole.
+    const n = mesh.gridW * mesh.gridH, sm = mesh.shapeMask; let below = 0;
+    for (let i = 0; i < n; i++) if ((!sm || sm[i]) && mesh.vertices[i * 3 + 2] < -1e-4) below++;
+    if (!built.length) issues.push('nothing to print');
+    else if (below || low < -1e-3) issues.push(`${(100 * below / n).toFixed(1)}% of the ground is below the build plate`);
+    else if (low > 0.01) issues.push('nothing rests on the build plate');
+    return { ok: !issues.length, issues, parts: built.length, triangles };
+  },
+};
+
 const ThreeMFExport = {
   COLORS: [
     { name: 'Water',   hex: '#2D6ABF' },
@@ -8794,21 +9021,6 @@ const ThreeMFExport = {
   // together using split walls: at any inter-band edge, each band generates only
   // its share of the wall so there are no duplicate coplanar faces (no seams/holes).
   async generate(mesh, opts = {}) {
-    const zip = new JSZip();
-    zip.file('[Content_Types].xml',
-      '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n' +
-      '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />\n' +
-      '  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml" />\n' +
-      '</Types>'
-    );
-    zip.file('_rels/.rels',
-      '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n' +
-      '  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" />\n' +
-      '</Relationships>'
-    );
-
     // Terrain colour bands (each its own closed solid). Reused by the 3D preview.
     const { built, presentBands } = this._buildTerrainSolids(mesh);
 
@@ -8821,7 +9033,6 @@ const ThreeMFExport = {
     }
 
     // AMS slots per colour (Bambu Studio). Colours without a chosen slot take the next free one.
-    const xe = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     let slotOf = null;
     if (opts.slots) {
       const slots = opts.slots, used = new Set(Object.values(slots));
@@ -8833,7 +9044,7 @@ const ThreeMFExport = {
       };
       built.forEach(b => slotOf(b.hex));
     }
-    const title = document.getElementById('frame-title')?.value || Geocode.lastName || 'TerraPrint terrain';
+    const title = Titles.place() || 'TerraPrint terrain';
 
     // Full Bambu project: print settings for those slots, and the model placed clear of the
     // prime tower. Studio loads project settings only from a file that names Studio as its
@@ -8858,96 +9069,95 @@ const ThreeMFExport = {
       proj.offset = [proj.place.model[0] - x0, proj.place.model[1] - y0, -z0];
     }
 
-    const xmlParts = [
+    // Everything the packer needs, as plain data, so it can run in the worker.
+    const plan = {
+      title,
+      parts: built.map(b => ({ name: b.name, hex: b.hex, slot: slotOf ? slotOf(b.hex) : null,
+        v: Float32Array.from(b.solid.v), t: Uint32Array.from(b.solid.t) })),
+      proj: proj ? { version: proj.version, offset: proj.offset, cfg: JSON.stringify(proj.cfg, null, 4) } : null,
+    };
+    const blob = await MeshWorker.pack(plan, opts.signal);
+    return { blob, warnings: [], objects: built.length, place: proj ? proj.place : null, slots: plan.parts.map(p => p.slot) };
+  },
+
+  // Write the 3MF package. No DOM and no State: only the plan above and JSZip.
+  async _pack({ title, parts, proj }) {
+    const xe = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const zip = new JSZip();
+    zip.file('[Content_Types].xml',
       '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      '<model unit="millimeter" xml:lang="en-US"\n' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n' +
+      '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />\n' +
+      '  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml" />\n' +
+      '</Types>'
+    );
+    zip.file('_rels/.rels',
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n' +
+      '  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" />\n' +
+      '</Relationships>'
+    );
+
+    // Text goes out in blocks, and each block straight into a Blob: one string per vertex held in
+    // an array was most of the memory a large export used.
+    const blobs = []; let buf = [];
+    const flush = () => { if (buf.length) { blobs.push(new Blob([buf.join('')])); buf = []; } };
+    const out = x => { buf.push(x); if (buf.length >= 50000) flush(); };
+    const num = x => String(Math.round(x * 1e4) / 1e4);
+    out('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US"\n' +
       '  xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"' +
       (proj ? ' xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">\n' +
         `  <metadata name="Application">BambuStudio-${xe(proj.version)}</metadata>\n` +
         '  <metadata name="BambuStudio:3mfVersion">1</metadata>\n' +
         `  <metadata name="Title">${xe(title)}</metadata>\n` +
         '  <metadata name="Description">Exported by TerraPrint</metadata>\n' : '>\n') +
-      '  <resources>\n' +
-      '    <basematerials id="1">\n'
-    ];
-    built.forEach(({ name, hex }) => {
-      xmlParts.push(`      <base name="${name}" displaycolor="${hex}" />\n`);
+      '  <resources>\n    <basematerials id="1">\n');
+    for (const p of parts) out(`      <base name="${xe(p.name)}" displaycolor="${p.hex}" />\n`);
+    out('    </basematerials>\n');
+    parts.forEach((p, k) => {
+      out(`    <object id="${k + 2}" type="model" pid="1" pindex="${k}">\n<mesh>\n<vertices>\n`);
+      for (let i = 0; i < p.v.length; i += 3) out(`<vertex x="${num(p.v[i])}" y="${num(p.v[i+1])}" z="${num(p.v[i+2])}"/>\n`);
+      out('</vertices>\n<triangles>\n');
+      for (let i = 0; i < p.t.length; i += 3) out(`<triangle v1="${p.t[i]}" v2="${p.t[i+1]}" v3="${p.t[i+2]}"/>\n`);
+      out('</triangles>\n</mesh>\n    </object>\n');
     });
-    xmlParts.push('    </basematerials>\n');
-
-    let objectId = 2;
-    const buildIds = [];
-
-    built.forEach(({ solid }, pindex) => {
-      xmlParts.push(
-        `    <object id="${objectId}" type="model" pid="1" pindex="${pindex}">\n` +
-        `      <mesh>\n        <vertices>\n`
-      );
-      const nv = solid.v.length / 3;
-      for (let vi = 0; vi < nv; vi++) {
-        xmlParts.push(
-          `        <vertex x="${solid.v[vi*3].toFixed(4)}" y="${solid.v[vi*3+1].toFixed(4)}" z="${solid.v[vi*3+2].toFixed(4)}" />\n`
-        );
-      }
-      xmlParts.push('        </vertices>\n        <triangles>\n');
-      const nt = solid.t.length / 3;
-      for (let ti = 0; ti < nt; ti++) {
-        xmlParts.push(
-          `        <triangle v1="${solid.t[ti*3]}" v2="${solid.t[ti*3+1]}" v3="${solid.t[ti*3+2]}" />\n`
-        );
-      }
-      xmlParts.push('        </triangles>\n      </mesh>\n    </object>\n');
-      buildIds.push(objectId++);
-    });
-
-    // Compose all part solids into ONE assembly object (3MF <components>), and build that.
-    // Slicers then treat the model as a single plate-touching object with per-part materials:
-    // no per-part "floating object" warnings, and no "empty initial layer" refusals when a
-    // colour's own geometry barely reaches z=0 (the assembly's first layer is the Base's full
-    // footprint). Per-part colours survive — each component keeps its pid/pindex.
-    const assemblyId = objectId;
-    xmlParts.push(`    <object id="${assemblyId}" type="model">\n      <components>\n`);
-    for (const id of buildIds) xmlParts.push(`        <component objectid="${id}" />\n`);
-    xmlParts.push('      </components>\n    </object>\n');
-
-    xmlParts.push('  </resources>\n  <build>\n');
-    xmlParts.push(proj
+    // One assembly object holds every part (3MF <components>). Slicers then treat the model as a
+    // single plate-touching object with per-part materials: no per-part "floating object"
+    // warnings and no "empty initial layer" refusals.
+    const assemblyId = parts.length + 2;
+    out(`    <object id="${assemblyId}" type="model">\n      <components>\n`);
+    parts.forEach((_, k) => out(`        <component objectid="${k + 2}" />\n`));
+    out('      </components>\n    </object>\n  </resources>\n  <build>\n' + (proj
       ? `    <item objectid="${assemblyId}" transform="1 0 0 0 1 0 0 0 1 ${proj.offset.map(v => v.toFixed(4)).join(' ')}" printable="1" />\n`
-      : `    <item objectid="${assemblyId}" />\n`);
-    xmlParts.push('  </build>\n</model>');
-
-    zip.file('3D/3dmodel.model', new Blob(xmlParts, { type: 'text/xml' }));
+      : `    <item objectid="${assemblyId}" />\n`) + '  </build>\n</model>');
+    flush();
+    zip.file('3D/3dmodel.model', new Blob(blobs, { type: 'text/xml' }));
 
     // Bambu Studio reads per-part filament slots ("extruder", 1-based) from
     // Metadata/model_settings.config; other slicers ignore the file. Parts are keyed by the
-    // component's object id. Colours without a chosen slot take the next free one.
-    if (slotOf) {
-      const cfg = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n',
-        `  <object id="${assemblyId}">\n    <metadata key="name" value="${xe(title)}"/>\n    <metadata key="extruder" value="${slotOf(built[0].hex)}"/>\n`];
-      built.forEach(({ name, hex }, i) => {
-        cfg.push(`    <part id="${buildIds[i]}" subtype="normal_part">\n      <metadata key="name" value="${xe(name)}"/>\n      <metadata key="extruder" value="${slotOf(hex)}"/>\n    </part>\n`);
-      });
-      cfg.push('  </object>\n</config>\n');
-      zip.file('Metadata/model_settings.config', cfg.join(''));
+    // component's object id.
+    if (parts.length && parts[0].slot != null) {
+      zip.file('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n' +
+        `  <object id="${assemblyId}">\n    <metadata key="name" value="${xe(title)}"/>\n    <metadata key="extruder" value="${parts[0].slot}"/>\n` +
+        parts.map((p, k) => `    <part id="${k + 2}" subtype="normal_part">\n      <metadata key="name" value="${xe(p.name)}"/>\n      <metadata key="extruder" value="${p.slot}"/>\n    </part>\n`).join('') +
+        '  </object>\n</config>\n');
     }
     if (proj) {
-      zip.file('Metadata/project_settings.config', JSON.stringify(proj.cfg, null, 4));
+      zip.file('Metadata/project_settings.config', proj.cfg);
       zip.file('Metadata/slice_info.config',
         '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <header>\n' +
         '    <header_item key="X-BBL-Client-Type" value="slicer"/>\n' +
         `    <header_item key="X-BBL-Client-Version" value="${xe(proj.version)}"/>\n` +
         '  </header>\n</config>\n');
     }
-    // DEFLATE, not JSZip's default STORE. The model is verbose XML (~22 MB per million
-    // triangles uncompressed) and compresses several-fold; every slicer reads deflated 3MF
-    // (it is what they write themselves). Level 3 keeps packaging fast at high resolutions.
-    const blob = await zip.generateAsync({
+    // DEFLATE, not JSZip's default STORE: the model is verbose XML and compresses several-fold.
+    // Level 3 keeps packaging fast at high resolutions.
+    return zip.generateAsync({
       type: 'blob',
       mimeType: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml',
       compression: 'DEFLATE',
       compressionOptions: { level: 3 },
     });
-    return { blob, warnings: [], objects: built.length, place: proj ? proj.place : null };
   },
 
   // Bilinear printed-surface height (mm) at a model-space XY — used to pin flared cap lips to
@@ -9029,7 +9239,29 @@ const ThreeMFExport = {
   // getBandConfig() (4-colour default or advanced N-band). Band 0 = Water; bands
   // 1..N-1 are land tints split by (N-2) elevation thresholds.
   // Returns { built:[{name,hex,solid}], presentBands:[…] }.
+  //
+  // Built once per mesh (in the worker, right after MeshGen) and reused by the preview, the check
+  // and every export; `_solidKey` lists the settings the geometry depends on, so changing one
+  // rebuilds. Names and colours are read live, since a new spool changes no geometry.
+  _solidKey(mesh, cfg) {
+    const v = id => document.getElementById(id)?.value;
+    return JSON.stringify([v('color-overlap'), v('sat-depth'), v('water-depth'), cfg.colors.length, mesh.satellite ? null : cfg.thresholds]);
+  },
   _buildTerrainSolids(mesh) {
+    const cfg = getBandConfig(), key = this._solidKey(mesh, cfg);
+    if (!mesh.solids || mesh.solids.key !== key) {
+      const r = this._makeTerrainSolids(mesh);
+      for (const b of r.built) b.solid = { v: Float32Array.from(b.solid.v), t: Uint32Array.from(b.solid.t) };
+      mesh.solids = { key, ...r, check: SolidCheck.all(r.built, mesh) };
+    }
+    const baseHex = mesh.satellite ? photoBase(mesh, cfg).hex : null;
+    return {
+      presentBands: mesh.solids.presentBands,
+      built: mesh.solids.built.map(b => b.band == null ? b
+        : b.band < 0 ? { ...b, hex: baseHex } : { ...b, name: cfg.colors[b.band].name, hex: cfg.colors[b.band].hex }),
+    };
+  },
+  _makeTerrainSolids(mesh) {
     // Refresh the colour-overlap amount from the slider (used by _flareOffset below).
     const ov = parseFloat(document.getElementById('color-overlap')?.value);
     COLOR_OVERLAP_MM = isFinite(ov) ? ov : 0.4;
@@ -9055,14 +9287,15 @@ const ThreeMFExport = {
         active: () => true,
         floor:  () => 0,
         ceil:   gi => Math.max(0, tz(gi) - eff[gi]),
+        flat:   true,
       }, null);
-      if (baseSolid && baseSolid.t.length > 0) built.push({ name: 'Base', hex: baseHex, solid: baseSolid });
+      if (baseSolid && baseSolid.t.length > 0) built.push({ name: 'Base', hex: baseHex, solid: baseSolid, band: -1 });
 
       // Caps: thin top shell per present colour region.
       for (let bandIdx = 0; bandIdx < colors.length; bandIdx++) {
         const solid = this._buildBandSolid(bandIdx, mesh, capDepth);
         if (solid && solid.t.length > 0) {
-          built.push({ name: colors[bandIdx].name, hex: colors[bandIdx].hex, solid });
+          built.push({ name: colors[bandIdx].name, hex: colors[bandIdx].hex, solid, band: bandIdx });
           presentBands.push(bandIdx);
         }
       }
@@ -9089,6 +9322,7 @@ const ThreeMFExport = {
       active: () => true,
       floor:  () => floorOf(k),
       ceil:   gi => Math.min(fillTop(gi), ceilOf(k)),
+      flat:   true,
     });
 
     const bandSpecs = [
@@ -9109,7 +9343,7 @@ const ThreeMFExport = {
     for (let bandIdx = 0; bandIdx < colors.length; bandIdx++) {
       const solid = this._buildStackSolid(mesh, bandSpecs[bandIdx], bandIdx);
       if (solid && solid.t.length > 0) {
-        built.push({ name: colors[bandIdx].name, hex: colors[bandIdx].hex, solid });
+        built.push({ name: colors[bandIdx].name, hex: colors[bandIdx].hex, solid, band: bandIdx });
         presentBands.push(bandIdx);
       }
     }
@@ -9134,6 +9368,8 @@ const ThreeMFExport = {
   //   active(TL,TR,BL,BR) → include this grid quad
   //   floor(gi) → bottom z for grid vertex gi
   //   ceil(gi)  → top z for grid vertex gi
+  //   flat      → the floor is one level, so its underside is built from long strips instead of
+  //               two triangles per grid cell (a quarter of a photo model's triangles)
   //
   // The result is a heightfield prism between the floor and ceil surfaces over the
   // active region. Stacked bands share flat horizontal interfaces (e.g. Forest's
@@ -9259,13 +9495,41 @@ const ThreeMFExport = {
         addT(tTL, tBL, tTR);
         addT(tTR, tBL, tBR);
         // Bottom surface (normal −z, reversed winding)
-        addT(bot(TL,fTL), bot(TR,fTR), bot(BL,fBL));
-        addT(bot(TR,fTR), bot(BR,fBR), bot(BL,fBL));
+        if (!spec.flat) {
+          addT(bot(TL,fTL), bot(TR,fTR), bot(BL,fBL));
+          addT(bot(TR,fTR), bot(BR,fBR), bot(BL,fBL));
+        }
         // Directed top-surface edges, in slot space so adjacent quads cancel and pinched
         // ones do not. Keyed with SS, not STRIDE: slot indices are not grid indices and can
         // exceed gw*gh once pinches add instances, which would alias distinct edges together.
         fwd.add(tTL*SS + tBL); fwd.add(tBL*SS + tTR); fwd.add(tTR*SS + tTL);
         fwd.add(tTR*SS + tBL); fwd.add(tBL*SS + tBR); fwd.add(tBR*SS + tTR);
+      }
+    }
+
+    // Flat underside. The walls need every vertex on the region's outline and nothing needs the
+    // interior ones, so each row of the region becomes one strip between the outline vertices on
+    // its two grid lines. Neighbouring rows keep the same vertices on the line they share, which
+    // is what keeps the solid closed.
+    if (spec.flat) {
+      const outline = (vr, vc) => qAt(vr-1, vc-1) < 0 || qAt(vr-1, vc) < 0 || qAt(vr, vc-1) < 0 || qAt(vr, vc) < 0;
+      for (let r = 0; r < QH; r++) for (let c = 0; c < QW; c++) {
+        if (!active[r * QW + c]) continue;
+        const c0 = c; while (c < QW && active[r * QW + c]) c++;
+        const line = (vr, left, right) => {
+          const col = [], id = [];
+          for (let vc = c0; vc <= c; vc++) if (outline(vr, vc)) {
+            col.push(vc);
+            id.push(bot(T(vr, vc), vc < c ? fanOf[(r * QW + vc) * 4 + left] : fanOf[(r * QW + vc - 1) * 4 + right]));
+          }
+          return { col, id };
+        };
+        const a = line(r, 0, 1), b = line(r + 1, 2, 3);
+        let i = 0, j = 0;
+        while (i < a.id.length - 1 || j < b.id.length - 1) {
+          if (j === b.id.length - 1 || (i < a.id.length - 1 && a.col[i + 1] <= b.col[j + 1])) { addT(a.id[i], a.id[i + 1], b.id[j]); i++; }
+          else { addT(a.id[i], b.id[j + 1], b.id[j]); j++; }
+        }
       }
     }
 
@@ -11301,7 +11565,7 @@ const Poster = {
   _autoTitle() {
     return Quads.title(Quads.active())
         || (State.selectionShape === 'boundary' && State.boundaryPoly?.name)
-        || (typeof Geocode !== 'undefined' && (Geocode.lastName || Geocode.lastQuery))
+        || Titles.searched()
         || State.gpxTrack?.name
         || (State.meshData && ThreeMFExport._coordString(State.meshData))
         || 'Untitled Terrain';
@@ -12167,8 +12431,10 @@ const Preview = {
     // naturally shows circular tiles (the bands respect the disc mask).
     const addSolid = (solid, hex) => {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(solid.v), 3));
-      g.setIndex(new THREE.BufferAttribute(new Uint32Array(solid.t), 1));
+      const v = solid.v instanceof Float32Array ? solid.v : new Float32Array(solid.v);
+      const t = solid.t instanceof Uint32Array ? solid.t : new Uint32Array(solid.t);
+      g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+      g.setIndex(new THREE.BufferAttribute(t, 1));
       g.computeVertexNormals();
       group.add(new THREE.Mesh(g, new THREE.MeshPhongMaterial({
         color: new THREE.Color(hex), side: THREE.DoubleSide, flatShading: false,
@@ -12343,11 +12609,19 @@ var history = { replaceState() {} };
 ;(() => {
   toast = (m, o) => { __toasts.push([String(m), o]); };
   const views = (o, out, depth) => {
-    if (!o || depth > 3) return;
+    if (!o || depth > 6) return;
     if (ArrayBuffer.isView(o)) { out.add(o.buffer); return; }
+    if (Array.isArray(o) && typeof o[0] !== 'object') return;
     if (typeof o === 'object') for (const k in o) views(o[k], out, depth + 1);
   };
-  self.onmessage = e => {
+  self.onmessage = async e => {
+    if (e.data.pack) {
+      try {
+        if (typeof JSZip === 'undefined') importScripts(e.data.zipUrl);
+        self.postMessage({ id: e.data.id, ok: true, result: await ThreeMFExport._pack(e.data.pack) });
+      } catch (err) { self.postMessage({ id: e.data.id, ok: false, error: String((err && err.stack) || err) }); }
+      return;
+    }
     const { id, args, els, state, cfg, cfgRaw, project, lcLatest } = e.data;
     __els = els; __toasts = [];
     const before = {};
@@ -12357,7 +12631,7 @@ var history = { replaceState() {} };
     getBandConfigRaw = () => cfgRaw;
     Project.active = project; Project._lcLatest = lcLatest;
     try {
-      const result = MeshGen.generate(...args);
+      const result = MeshWorker._finish(MeshGen.generate(...args));
       const out = {};
       for (const k of ${JSON.stringify(this.STATE_OUT)}) out[k] = State[k];
       const writes = {};
@@ -12418,8 +12692,44 @@ var history = { replaceState() {} };
     return msg.result;
   },
 
+  // MeshGen's grid → repaired mesh with its colour parts built and checked.
+  _finish(raw) {
+    if (raw.colorOnly) return raw;
+    const mesh = MeshRepair.repair(raw);
+    ThreeMFExport._buildTerrainSolids(mesh);
+    delete mesh._effDepth; delete mesh._effDepthCap;
+    const c = mesh.solids.check, st = mesh.repairStats;
+    mesh.repairStats = { ...st, ok: st.ok && c.ok, issues: st.issues.concat(c.issues), parts: c.parts, partTriangles: c.triangles };
+    return mesh;
+  },
+
+  // Package a 3MF off the page (see ThreeMFExport._pack). Falls back to the page like generate.
+  async pack(plan, signal) {
+    const zipUrl = [...document.scripts].map(x => x.src).find(u => /jszip/.test(u));
+    if (this.usable() && zipUrl) {
+      try {
+        const w = await this._start(), id = ++this._seq;
+        const msg = await this._post(w, { id, pack: plan, zipUrl }, signal);
+        if (msg.ok) { this.lastPack = 'worker'; return msg.result; }
+        console.warn('Mesh worker could not package the 3MF, doing it on the page:', msg.error);
+      } catch (e) { if (e && e.name === 'AbortError') throw e; console.warn('Packaging on the page:', e); }
+    }
+    this.lastPack = 'main';
+    return ThreeMFExport._pack(plan);
+  },
+  _post(w, data, signal) {
+    return new Promise((resolve, reject) => {
+      const onAbort = () => { this._pending.delete(data.id); this._kill(); reject(new DOMException('Aborted', 'AbortError')); };
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      const done = m => { if (signal) signal.removeEventListener('abort', onAbort); resolve(m); };
+      this._pending.set(data.id, done);
+      try { w.postMessage(data); }
+      catch (e) { this._pending.delete(data.id); done({ ok: false, error: String(e) }); }
+    });
+  },
+
   async generate(args, signal) {
-    const direct = () => { this.last = 'main'; return MeshGen.generate(...args); };
+    const direct = () => { this.last = 'main'; return this._finish(MeshGen.generate(...args)); };
     if (!this.usable()) return direct();
     let w;
     try { w = await this._start(); }
@@ -12429,13 +12739,7 @@ var history = { replaceState() {} };
     let job;
     try { job = this._job(args); }
     catch (e) { console.warn('Mesh worker: could not package the job, generating on the page:', e); return direct(); }
-    const msg = await new Promise((resolve, reject) => {
-      const onAbort = () => { this._pending.delete(id); this._kill(); reject(new DOMException('Aborted', 'AbortError')); };
-      if (signal) signal.addEventListener('abort', onAbort, { once: true });
-      this._pending.set(id, m => { if (signal) signal.removeEventListener('abort', onAbort); resolve(m); });
-      try { w.postMessage({ id, ...job }); }
-      catch (e) { this._pending.delete(id); if (signal) signal.removeEventListener('abort', onAbort); resolve({ ok: false, error: String(e) }); }
-    });
+    const msg = await this._post(w, { id, ...job }, signal);
     if (!msg.ok) { console.warn('Mesh worker job failed, generating on the page:', msg.error); return direct(); }
     this.last = 'worker';
     return this._apply(msg);
@@ -12480,6 +12784,7 @@ const UI = {
     this.syncTray();
     Ledger.render();
     Quads.syncActive();       // 220 mm cap + grid highlight follow the selection
+    Titles.bind();
     Permalink.write();        // every selection change funnels through here
 
     const mg = document.getElementById('map-marginalia');
@@ -12503,6 +12808,15 @@ const UI = {
     if (size && m) {
       size.textContent = `${m.kmW.toFixed(1)} × ${m.kmH.toFixed(1)} km · ≈${m.mPerSample.toFixed(0)} m/sample`;
     }
+  },
+
+  // 3MF size before there is a model, from exports measured 2026-12-22: 71 bytes a sample in the
+  // photo modes (a base plus a cap per colour), 25 in elevation colours. Once a model exists its
+  // own part triangles give a closer figure (MB_PER_TRI).
+  MB_PER_TRI: 11.4e-6,
+  mbFor(res) {
+    const src = document.getElementById('adv-colors-on')?.checked && document.getElementById('adv-source')?.value;
+    return res * res * (src && src !== 'elevation' ? 71e-6 : 25e-6) * (State.selectionShape === 'circle' ? Math.PI / 4 : 1);
   },
 
   // Every tray knob states what it costs in the units the user cares about — millimetres of
@@ -12543,10 +12857,8 @@ const UI = {
       set('cap-vert-exag', 'peak height shown after the first generate');
     }
 
-    // Triangles scale with resolution²; the MB figure uses the same 22 bytes/triangle
-    // calibration the export estimate has always used.
     const tri = 2 * res * res;
-    const mb = tri * 22e-6;
+    const mb = this.mbFor(res);
     set('cap-mesh-res', `${(tri / 1000).toFixed(0)}k triangles · 3MF ≈${mb >= 1 ? mb.toFixed(0) + ' MB' : Math.round(mb * 1000) + ' KB'}`);
 
     const stepOn = document.getElementById('step-mode')?.checked;
@@ -12673,7 +12985,8 @@ const UI = {
       let v = C.get(k);
       if (!v) {
         v = await Satellite.fetch(bounds, resolution, signal);
-        if (v) C.set(k, v);
+        if (v && !v.missing) C.set(k, v);
+        if (v && v.missing) toast(`${v.missing} of ${v.total} satellite tiles didn’t load, so part of this model has guessed colour. Generate again to retry.`, 9000);
       }
       return v;
     });
@@ -12691,7 +13004,9 @@ const UI = {
     // Per-region colouring source (advanced mode): satellite photo or land cover.
     const advOn = document.getElementById('adv-colors-on')?.checked;
     const source = advOn ? (document.getElementById('adv-source')?.value || 'elevation') : 'elevation';
+    const gridOnly = !!genOpts.gridOnly;   // just the finished elevation grid (tile datum pass)
     const colorP = (async () => {
+      if (gridOnly) return null;
       if (source === 'satellite') {
         const img = await satFetch();
         if (img) return { kind: 'photo', ...img };
@@ -12715,7 +13030,7 @@ const UI = {
     })();
 
     // Optional OSM buildings (opt-in). Failure is tolerated — never aborts the model.
-    const bldP = !document.getElementById('buildings-enable')?.checked ? Promise.resolve(null) : (async () => {
+    const bldP = gridOnly || !document.getElementById('buildings-enable')?.checked ? Promise.resolve(null) : (async () => {
       const bk = C.key(bounds, 'bld');
       let b = C.get(bk);
       if (!b) {
@@ -12731,7 +13046,7 @@ const UI = {
     // in MeshGen). Shares the memoised land-cover raster with land-cover/hybrid colouring;
     // photo and standard-elevation modes fetch it once just for this. Failure → null (falls
     // back to ocean + OSM detection).
-    const lcWaterP = !waterOn ? Promise.resolve(null) : (async () => {
+    const lcWaterP = gridOnly || !waterOn ? Promise.resolve(null) : (async () => {
       const lc = await lcFetch();
       if (!lc) return null;
       const n = resolution * resolution;
@@ -12747,7 +13062,7 @@ const UI = {
     // padded-bbox lines aren't re-engraved there.
     const bndP = (async () => {
       const out = [];
-      if (!document.getElementById('bnd-engrave')?.checked || State.selectionShape === 'boundary') return out;
+      if (gridOnly || !document.getElementById('bnd-engrave')?.checked || State.selectionShape === 'boundary') return out;
       const classes = Boundaries.enabledClasses();
       if (!classes.length) return out;
       try {
@@ -12757,8 +13072,15 @@ const UI = {
       return out;
     })();
 
+    // Cancel must not wait for a slow layer: the fetches that take no signal finish unseen (and
+    // land in the cache for the next run).
+    const cancelled = new Promise((_, rej) => {
+      if (!signal) return;
+      const stop = () => rej(new DOMException('Aborted', 'AbortError'));
+      if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+    });
     const [elevationData, water, colorImage, buildings, lcWaterMask, engrave] =
-      await Promise.all([elevP, waterP, colorP, bldP, lcWaterP, bndP]);
+      await Promise.race([Promise.all([elevP, waterP, colorP, bldP, lcWaterP, bndP]), cancelled]);
     // Sea from the map's ocean polygons. Terrarium fills the ocean with 2.5 km ETOPO1
     // bathymetry, so the 0.5 m contour MeshGen otherwise uses traces the seam between the
     // fine land DEM and that coarse grid rather than the shore. With the polygons, the shore
@@ -12841,25 +13163,23 @@ const UI = {
       State.riverStats = !layers ? null : WaterDetection.riverSurface(elevationData, water.lakeMask, elevationData.oceanMask, water.flattenMask, layers * lh / elevScale);
     }
 
+    if (gridOnly) return { elevationData };
     chk();
-    showLoading('Generating mesh…');
+    showLoading('Generating and checking the model…');
     await new Promise(r => setTimeout(r, 50));
     const rawMesh = await MeshWorker.generate([elevationData, lakeMask, lakeElevMap, colorImage, buildings, lcWaterMask, tileScale, genOpts], signal);
     if (genOpts.colorOnly) return { colorOnly: rawMesh.pixelBands };
 
     chk();
-    showLoading('Checking mesh…');
-    await new Promise(r => setTimeout(r, 20));
-    const meshData = MeshRepair.repair(rawMesh);
+    const meshData = rawMesh;   // repaired, cut into colour parts and checked (MeshWorker._finish)
     return { meshData, elevationData };
   },
 
   // High-resolution runs are slow and produce huge exports; confirm once per session.
   _confirmHighRes(resolution) {
     if (resolution < 768 || State._resWarned) return true;
-    const mtri = 6.9 * (resolution / 1024) ** 2;   // calibrated: res 1024 ≈ 6.9M triangles
-    const mb = Math.round(mtri * 22);
-    if (!confirm(`Resolution ${resolution} ≈ ${mtri.toFixed(1)}M triangles and ~${mb} MB 3MF exports.\nContinue? (512 is plenty for most prints.)`)) return false;
+    const mb = Math.round(this.mbFor(resolution));
+    if (!confirm(`Resolution ${resolution} makes ~${mb} MB 3MF exports and takes several times longer than 512.\nContinue? (512 is plenty for most prints.)`)) return false;
     State._resWarned = true;
     return true;
   },
@@ -12925,9 +13245,12 @@ const UI = {
       Led.set('ok', 2000);
       this.clearStale();
       this.updateSelectionInfo();
+      const oldTitle = document.getElementById('frame-enable')?.checked && Titles.stale('frame-title');
       const s = State.meshData.repairStats;
       const repairNote = s.issues.length ? ` · ${s.issues.join(', ')}` : '';
-      toast(`${s.triangles.toLocaleString()} triangles · mesh sealed${repairNote}`);
+      toast(s.ok || !s.issues.length ? `${s.partTriangles.toLocaleString()} triangles · all ${s.parts} parts closed` : `Check before printing${repairNote}`, s.ok ? 3000 : 9000);
+      if (s.ok && oldTitle) toast(`The frame still says “${Titles.text('frame-title')}”, typed for another area.`, { duration: 9000, action: 'Clear it',
+        onAction: () => { const el = document.getElementById('frame-title'); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); Preview.showMesh(State.meshData, { keepView: true }); } });
     } catch (e) {
       hideLoading();
       if (e && e.name === 'AbortError') {
@@ -13017,12 +13340,6 @@ const UI = {
     const resolution = parseInt(document.getElementById('mesh-res').value) || 512;
     if (!this._confirmHighRes(resolution)) return;
 
-    const advOn = document.getElementById('adv-colors-on')?.checked;
-    const source = advOn ? (document.getElementById('adv-source')?.value || 'elevation') : 'elevation';
-    if (source === 'satellite' || source === 'hybrid') {
-      toast('Photo colors cluster per tile → seams. Use Elevation or Land cover for seamless tiles.', 6000);
-    }
-
     const b = State.selectedBounds;
     const west = b.getWest(), east = b.getEast(), south = b.getSouth(), north = b.getNorth();
     const dLon = (east - west) / cols, dLat = (north - south) / rows;
@@ -13030,17 +13347,10 @@ const UI = {
     this._runCtrl = new AbortController();
     const signal = this._runCtrl.signal;
     const chk = () => { if (signal.aborted) throw new DOMException('Aborted', 'AbortError'); };
+    const project = Project.active;
+    const keep = {};
+    for (const k of ['waterOverride', 'colorOverride', 'colorCapture', 'projectReport', 'projectBelow', 'advNames', 'drained', 'riverStats']) keep[k] = State[k];
     try {
-      // Shared datum + scale across all tiles, computed once from a whole-area pass so the
-      // pieces assemble into one continuous model (see MeshGen.generate `tileScale`).
-      showLoading('Measuring area…');
-      const whole = await Elevation.fetchElevation(b, Math.min(resolution, 512), signal);
-      let minElev = Infinity, maxElev = -Infinity;
-      for (let i = 0; i < whole.data.length; i++) {
-        const z = Math.max(0, whole.data[i]);   // clamp sub-sea like MeshGen
-        if (z < minElev) minElev = z;
-        if (z > maxElev) maxElev = z;
-      }
       const printSize = parseFloat(document.getElementById('print-size').value) || 150;
       const vertExag = parseFloat(document.getElementById('vert-exag').value) || 2;
       const midLat = (north + south) / 2, cosLat = Math.cos(midLat * Math.PI / 180);
@@ -13049,7 +13359,68 @@ const UI = {
       const meshW = aspect >= 1 ? printSize : printSize * aspect;
       const meshH = aspect >= 1 ? printSize / aspect : printSize;
       const elevScale = (printSize / (Math.max(geoW, geoH) * 111320)) * vertExag;
+      // Shared datum + scale across all tiles, computed once from a whole-area pass so the
+      // pieces assemble into one continuous model (see MeshGen.generate `tileScale`). The pass
+      // applies everything that moves the ground (drained lakes, flattened lakes, recessed
+      // rivers): measured on raw elevation, a drained floor landed below the build plate.
+      showLoading('Measuring area…');
+      const wholeRes = Math.min(resolution, 512);
+      const { elevationData: whole } = await this._buildMeshForBounds(b, wholeRes, { elevScale }, signal, { gridOnly: true });
+      let minElev = Infinity, maxElev = -Infinity;
+      for (let i = 0; i < whole.data.length; i++) {
+        const z = Math.max(0, whole.data[i]);   // clamp sub-sea like MeshGen
+        if (z < minElev) minElev = z;
+        if (z > maxElev) maxElev = z;
+      }
       const tileScale = { minElev, maxElev, meshW, meshH, elevScale };
+
+      // One palette for the whole set. Photo colours used to be derived tile by tile, so each
+      // tile brought its own four filaments. The model on screen supplies the palette when it
+      // shows this area; otherwise a whole-area pass does. A temporary project replays it, which
+      // also classifies over a margin so colour borders agree across the seams.
+      const kind = !document.getElementById('adv-colors-on')?.checked ? null
+        : { satellite: 'photo', hybrid: 'hybrid', landcover: 'landcover' }[document.getElementById('adv-source')?.value] || null;
+      const same = m => m && m.bounds && Math.abs(m.bounds.north - north) + Math.abs(m.bounds.south - south) + Math.abs(m.bounds.east - east) + Math.abs(m.bounds.west - west) < 1e-6;
+      let ref = same(State.meshData) ? State.meshData : null;
+      if (kind && !project) {
+        let cap = keep.colorCapture;
+        if (!ref || !cap || cap.kind !== kind || cap.count > getBandConfigRaw().colors.length - 1) {
+          showLoading('Choosing colours for the whole area…');
+          ref = (await this._buildMeshForBounds(b, wholeRes, { elevScale }, signal)).meshData;
+          ref.printEstimate = PrintEstimate.compute(ref);
+          cap = State.colorCapture;
+        }
+        if (cap.kind !== 'elevation') Project.active = {
+          id: 'tiles', name: 'these tiles', kind: cap.kind, count: cap.count, color: Project.colorFrom(cap), datum: null, lcYear: null, models: [],
+          filaments: Filaments.snapOn() ? getBandConfig().colors.map(c => ({ name: c.name, hex: c.hex, spool: c.spool })) : null,
+        };
+      }
+      // One slot map, shared and extended by every tile, so a colour keeps its slot across the set.
+      let slots = null;
+      if (document.getElementById('export-bambu')?.checked) {
+        slots = {};
+        if (ref) {
+          const cols = ExportDialog._colors(ref).filter(c => !/^Frame/.test(c.name));
+          const lock = Project.active; Project.active = project;      // slots live with the real project
+          const { st } = ExportDialog._assigned(cols);
+          Project.active = lock;
+          for (const c of cols) slots[c.hex] = st[c.hex];
+        }
+      }
+      // Paint edits cover the whole area: hand each tile its own part.
+      const cut = (ov, r, c) => {
+        if (!ov) return null;
+        const out = { w: resolution, h: resolution };
+        for (const k of ['add', 'remove', 'band']) if (ov[k]) {
+          const a = out[k] = new ov[k].constructor(resolution * resolution);
+          for (let y = 0; y < resolution; y++) {
+            const sy = Math.floor((r + (y + 0.5) / resolution) / rows * ov.h);
+            for (let x = 0; x < resolution; x++) a[y * resolution + x] = ov[k][sy * ov.w + Math.floor((c + (x + 0.5) / resolution) / cols * ov.w)];
+          }
+        }
+        return out;
+      };
+      const problems = [];
 
       const zip = new JSZip();
       const total = rows * cols;
@@ -13063,8 +13434,13 @@ const UI = {
           const ts = north - (r + 1) * dLat, tn = north - r * dLat;
           const tw = west + c * dLon, te = west + (c + 1) * dLon;
           const tb = L.latLngBounds([[ts, tw], [tn, te]]);
-          const { meshData } = await this._buildMeshForBounds(tb, resolution, tileScale, signal);
-          const { blob } = await ThreeMFExport.generate(meshData, { skipFrame: true, slots: ExportDialog.slotMap(), bambu: BambuProject.opts() });
+          const forceBands = await Project.marginBands(tb, resolution, signal);
+          State.waterOverride = cut(keep.waterOverride, r, c); State.colorOverride = cut(keep.colorOverride, r, c);
+          const { meshData } = await this._buildMeshForBounds(tb, resolution, tileScale, signal, forceBands ? { forceBands } : {});
+          if (!meshData.repairStats.ok) problems.push(`tile r${r + 1} c${c + 1}: ${meshData.repairStats.issues.join(', ')}`);
+          chk();
+          showLoading(`Writing tile ${k}/${total}…`);
+          const { blob } = await ThreeMFExport.generate(meshData, { skipFrame: true, slots, bambu: BambuProject.opts(), signal });
           zip.file(`tile_r${r + 1}_c${c + 1}.3mf`, blob);
         }
       }
@@ -13075,7 +13451,10 @@ const UI = {
       downloadBlob(zipBlob, exportName('zip', `_tiles_${rows}x${cols}`));
       hideLoading();
       Led.set('ok', 2000);
-      toast(`${total} tiles exported · assemble ${cols}×${rows} (${(cols*meshW).toFixed(0)}×${(rows*meshH).toFixed(0)} mm)`);
+      const cap = 4 * (parseInt(document.getElementById('ams-units')?.value) || 1), used = slots ? new Set(Object.values(slots)).size : 0;
+      if (problems.length) { console.warn('Tile problems:', problems); toast('Check before printing: ' + problems.join(' · '), 12000); }
+      else if (used > cap) toast(`${total} tiles exported, but together they use ${used} colours and you have ${cap} AMS slots.`, 9000);
+      else toast(`${total} tiles exported · assemble ${cols}×${rows} (${(cols*meshW).toFixed(0)}×${(rows*meshH).toFixed(0)} mm)`);
     } catch (e) {
       hideLoading();
       if (e && e.name === 'AbortError') {
@@ -13092,6 +13471,8 @@ const UI = {
         toast(text, 7000);
       }
     } finally {
+      Project.active = project;
+      Object.assign(State, keep);
       this._runCtrl = null;
     }
   },
@@ -13123,9 +13504,10 @@ const UI = {
 
   async export3MF() {
     if (!State.meshData) { toast('Generate a model first.'); return; }
-    showLoading('Building 3MF…');
+    showLoading('Writing 3MF…');
+    this._runCtrl = new AbortController();
     try {
-      const { blob, warnings, objects } = await ThreeMFExport.generate(State.meshData, { slots: ExportDialog.slotMap(), bambu: BambuProject.opts() });
+      const { blob, warnings, objects } = await ThreeMFExport.generate(State.meshData, { slots: ExportDialog.slotMap(), bambu: BambuProject.opts(), signal: this._runCtrl.signal });
       const file = exportName('3mf');
       downloadBlob(blob, file);
       Project.recordExport(file);
@@ -13137,10 +13519,11 @@ const UI = {
       }
     } catch (e) {
       hideLoading();
+      if (e && e.name === 'AbortError') { toast('Cancelled'); return; }
       console.error(e);
       const { text } = _classifyError(e, '3mf');
       toast(text, 6000);
-    }
+    } finally { this._runCtrl = null; }
   },
 };
 
@@ -13322,6 +13705,15 @@ const Project = {
   },
   _box(b) { return { s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }; },
 
+  // The replayable part of a colour pass (State.colorCapture), or null for elevation colours.
+  colorFrom(cap) {
+    return cap && cap.kind !== 'elevation'
+      ? { levels: cap.levels || null, sun: cap.sun || null, shadeMean: cap.shadeMean || null, refs: cap.refs || null, tints: cap.tints || null,
+          cap: cap.cap || null, rare: cap.rare || null, hybrid: cap.hybrid || null, kept: cap.kept || null, classToBand: cap.classToBand || null,
+          names: cap.names || null, shares: cap.shares || null }
+      : null;
+  },
+
   async create(name, from) {
     const b = State.selectedBounds;
     if (!b) { toast('Pick an area first — the project takes its scale from it.'); return null; }
@@ -13350,11 +13742,7 @@ const Project = {
       } finally { this._deriving = false; UI._runCtrl = null; }
       hideLoading();
     }
-    const color = cap && cap.kind !== 'elevation'
-      ? { levels: cap.levels || null, sun: cap.sun || null, shadeMean: cap.shadeMean || null, refs: cap.refs || null, tints: cap.tints || null,
-          cap: cap.cap || null, hybrid: cap.hybrid || null, kept: cap.kept || null, classToBand: cap.classToBand || null,
-          names: cap.names || null, shares: cap.shares || null }
-      : null;
+    const color = this.colorFrom(cap);
     const rec = {
       id: 'p' + Date.now().toString(36), name, created: Date.now(), from, footprint,
       kind: cap ? cap.kind : 'elevation', count: cap ? cap.count : null,
@@ -13390,6 +13778,31 @@ const Project = {
     const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
     downloadBlob(new Blob([JSON.stringify({ terraprintProject: 1, ...p }, null, 2)], { type: 'application/json' }), `${slug}.terraprint-project.json`);
   },
+  // A project file can come from anyone, and its fields are written into the page: hold each one to
+  // the shape the app itself writes.
+  _clean(p) {
+    const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+    const hex = h => (/^#[0-9a-f]{6}$/i.test(h) ? h : '#888888');
+    const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    if (!/^[\w-]{1,40}$/.test(p.id)) p.id = 'p' + Date.now().toString(36);
+    p.name = String(p.name || 'Imported project').slice(0, 120);
+    p.kind = ['photo', 'hybrid', 'landcover', 'elevation'].includes(p.kind) ? p.kind : 'elevation';
+    p.count = num(p.count); p.lcYear = num(p.lcYear); p.created = num(p.created) || Date.now();
+    p.controls = obj(p.controls) || {};
+    p.datum = obj(p.datum) && ['minElev', 'mmPerM', 'elevScale'].every(k => num(p.datum[k]) != null) ? p.datum : null;
+    p.color = obj(p.color);
+    if (p.color) {
+      if (Array.isArray(p.color.tints)) p.color.tints = p.color.tints.map(hex); else p.color.tints = null;
+      if (Array.isArray(p.color.names)) p.color.names = p.color.names.map(String); else p.color.names = null;
+    }
+    p.filaments = Array.isArray(p.filaments) ? p.filaments.map(f => ({ name: String(f && f.name || ''), hex: hex(f && f.hex), spool: f && f.spool ? String(f.spool) : undefined })) : null;
+    p.slots = Object.fromEntries(Object.entries(obj(p.slots) || {}).filter(([k, v]) => /^#[0-9a-f]{6}$/i.test(k) && Number.isInteger(v)));
+    const box = b => obj(b) && ['s', 'w', 'n', 'e'].every(k => num(b[k]) != null);
+    if (!box(p.footprint)) p.footprint = null;
+    p.models = (Array.isArray(p.models) ? p.models : []).filter(m => obj(m) && box(m.box))
+      .map(m => ({ key: String(m.key), box: m.box, at: num(m.at) || Date.now(), file: String(m.file || ''), label: m.label ? String(m.label) : null, match: num(m.match) }));
+    return p;
+  },
   importFile(input) {
     const f = input.files && input.files[0];
     if (!f) return;
@@ -13397,6 +13810,7 @@ const Project = {
       const p = JSON.parse(t);
       if (!p || !p.terraprintProject || !p.controls) throw new Error('not a project');
       delete p.terraprintProject;
+      this._clean(p);
       if (this._list.some(x => x.id === p.id)) p.id = 'p' + Date.now().toString(36);
       this._list.unshift(p); this._save(); this._fillSelect(); this.renderDialog();
       toast(`Imported “${p.name}”.`);
@@ -13515,7 +13929,7 @@ const Project = {
     if (f) L.rectangle([[f.s, f.w], [f.n, f.e]], { color: ACCENT_INK, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(g);
     for (const m of p.models || []) {
       L.rectangle([[m.box.s, m.box.w], [m.box.n, m.box.e]], { color: ACCENT_INK, weight: 1, fillColor: ACCENT_FILL_INK, fillOpacity: 0.18, interactive: true })
-        .bindTooltip(`${m.label || 'Model'} · exported ${new Date(m.at).toLocaleDateString()}`, { sticky: true })
+        .bindTooltip(`${this._esc(m.label || 'Model')} · exported ${new Date(m.at).toLocaleDateString()}`, { sticky: true })
         .addTo(g);
     }
     this._layer = g.addTo(map);
@@ -14043,11 +14457,11 @@ const Ledger = {
     const pe = md.printEstimate;
     const bands = (pe && pe.bands) || [];
     bar.innerHTML = bands.map(b =>
-      `<span style="width:${(b.share * 100).toFixed(2)}%;background:${b.hex}" title="${b.name} — ${b.grams} g printed · ≈${b.purge} g purged changing to it"></span>`).join('');
+      `<span style="width:${(b.share * 100).toFixed(2)}%;background:${b.hex}" title="${Poster._esc(b.name)} — ${b.grams} g printed · ≈${b.purge} g purged changing to it"></span>`).join('');
     // Only the bands that carry real mass are named — a 0 g band is noise, not information.
     // Purge goes last and dimmed: on a multi-colour print it is often MORE than the model.
     masses.innerHTML = bands.filter(b => b.grams > 0)
-      .map(b => `<span>${b.grams} g ${b.name.toLowerCase()}</span>`).join('')
+      .map(b => `<span>${b.grams} g ${Poster._esc(b.name.toLowerCase())}</span>`).join('')
       + (pe && pe.purge ? `<span class="led-purge" title="Flush and prime tower at ${PrintEstimate.LAYER_H} mm layers. Set the layer height in Output.">≈${pe.purge} g purge</span>` : '');
 
     figure.textContent = pe
@@ -14057,7 +14471,7 @@ const Ledger = {
     const s = md.repairStats;
     const ok = s && s.ok && s.issues.length === 0;
     note.textContent = s
-      ? (ok ? 'watertight · no floating parts' : s.issues.join(' · '))
+      ? (ok ? `all ${s.parts} parts closed · on the plate` : s.issues.join(' · '))
       : '';
     note.className = 'led-note' + (ok ? '' : ' warn');
 
@@ -14359,9 +14773,7 @@ const ExportDialog = {
     if (this.format === 'tiles' && !tiling) this.format = '3mf';
 
     const maxZ = (md.maxElev - md.minElev) * md.elevScale + md.baseHeight;
-    const name = document.getElementById('poster-title')?.value
-              || document.getElementById('frame-title')?.value
-              || Quads.title(md.quad) || Geocode.lastName || 'Selection';
+    const name = Titles.place() || 'Selection';
     document.getElementById('export-sub').textContent =
       `${name} · ${md.meshW.toFixed(0)} × ${md.meshH.toFixed(0)} × ${maxZ.toFixed(1)} mm`;
 
@@ -14385,7 +14797,7 @@ const ExportDialog = {
   _renderSummary(md) {
     const s = md.repairStats, pe = md.printEstimate;
     const rows = [
-      ['Mesh', `${s ? s.triangles.toLocaleString() : '—'} tri · ${s && s.ok && !s.issues.length ? 'watertight' : 'see issues'}`],
+      ['Mesh', `${s ? (s.partTriangles || s.triangles).toLocaleString() : '—'} tri · ${s && s.ok && !s.issues.length ? 'watertight' : 'see issues'}`],
       ['Filament', pe ? `${pe.grams} g + ≈${pe.purge} g purge · $${pe.cost.toFixed(2)}` : '—'],
       ['Print', pe ? PrintEstimate.fmtTime(pe.hours) : '—'],
       ['AMS', pe ? `${pe.colors} colors · ${pe.changes.toLocaleString()} changes` : '—'],
@@ -14399,9 +14811,10 @@ const ExportDialog = {
 
   _sizeFor(fmt, md) {
     const tri = md.repairStats ? md.repairStats.triangles : 0;
-    if (fmt === '3mf')   return this._mb(tri * 22e-6);
+    const parts = md.repairStats ? (md.repairStats.partTriangles || tri) : 0;
+    if (fmt === '3mf')   return this._mb(parts * UI.MB_PER_TRI);
     if (fmt === 'stl')   return this._mb(tri * 50e-6);   // binary STL: 50 bytes/triangle, uncompressed
-    if (fmt === 'tiles') { const g = UI.tileGeometry(); return this._mb(tri * 22e-6 * g.rows * g.cols); }
+    if (fmt === 'tiles') { const g = UI.tileGeometry(); return this._mb(parts * UI.MB_PER_TRI * g.rows * g.cols); }
     return '≈0.3 MB';
   },
   _mb(v) { return v >= 1 ? `≈${v.toFixed(0)} MB` : `≈${Math.max(1, Math.round(v * 1000))} KB`; },
@@ -14551,6 +14964,7 @@ const ExportDialog = {
     Settings._els().forEach(el => { out[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
     const b = State.selectedBounds;
     if (b) out.__bounds = { s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast(), shape: State.selectionShape };
+    out.__titlesFor = Titles.IDS.some(id => Titles.typed(id));   // were the titles typed for this area?
     downloadBlob(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }),
                  exportName('json', '_settings'));
   },
@@ -15185,6 +15599,7 @@ function initApp() {
   try { Preview.init(); } catch (e) { console.warn('3D preview unavailable (WebGL):', e && e.message); }
   Settings.restore();   // after MapModule.init so setBaseImagery targets a live map
   Settings.attach();
+  Titles.attach();
   Filaments._count();
   Project.init();        // after restore: an open project re-applies and locks its settings
   if (new URLSearchParams(location.search).has('bench')) setTimeout(() => Bench.open(), 400);

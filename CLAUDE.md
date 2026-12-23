@@ -15,20 +15,24 @@ Client-side terrain-to-3D-print pipeline. The entire live app is a single file �
   `docs/` and visit `http://localhost:8000/` (a local server is only needed if you want to test
   something that requires a real origin).
 - **Deploy**: push to `main`; GitHub Pages serves `docs/index.html`.
-- **No tests, no linter, no CI.** Verify changes by loading the page and running the full pipeline:
-  search a place → draw a selection → Generate → inspect the 3D preview → export STL/3MF.
+- **Tests**: serve the repository root (`python3 -m http.server 8000`) and open
+  `http://localhost:8000/tests/`. `tests/tests.js` runs the real page in an iframe on made-up
+  terrain, with the map fetches stubbed, in about 10 seconds; `?only=text` filters. It covers closed
+  parts in every color mode, tiles, winter, circles, titles, settings and project import. Add a case
+  for each bug fixed, and check that it fails without the fix. No linter, no CI.
+- Then verify by hand on real data: search a place → draw a selection → Generate → inspect the 3D
+  preview → export STL/3MF.
 - The root-level `index.html` is a legacy prototype that is **not** served. Edit `docs/index.html`.
 
 ## File layout
 
-`docs/index.html` is structured as three contiguous regions (line numbers approximate — grep to
-confirm before editing):
+`docs/index.html` is structured as three contiguous regions:
 
-- **CSS** — lines ~17–1163 (`<style>…</style>`). All design tokens live in `:root` custom properties
+- **CSS** (`<style>…</style>`). All design tokens live in `:root` custom properties
   matching DESIGN.md.
-- **HTML body** — lines ~1167–2319. Header (LED, wordmark, utility buttons), left faceplate panel
+- **HTML body**. Header (LED, wordmark, utility buttons), left faceplate panel
   with collapsible sections, full-bleed map, floating 3D preview, modals.
-- **JavaScript** — lines ~2320–11160 (`<script>…</script>`). Organized as namespaced object
+- **JavaScript** (the inline `<script>…</script>`). Organized as namespaced object
   literals (`const Foo = { … }`) rather than classes or ES modules — see below.
 
 External libraries are loaded from public CDNs in `<head>`: Leaflet 1.9.4 + leaflet-draw 1.0.4
@@ -78,6 +82,16 @@ sees form controls only as `{value, checked, type}` by id, State only for the fi
 State field or writing one back, add it to those lists; anything else page-only (canvas,
 layout, other DOM) must be resolved before the call. A failed job falls back to the main
 thread with a console warning; `?noworker` forces the main thread for comparison.
+
+The worker also repairs the mesh, cuts it into colour parts (`mesh.solids`, reused by the preview,
+the check and exports while `ThreeMFExport._solidKey` is unchanged; add any new setting that affects
+part geometry to that key), runs `SolidCheck` on those parts, and packages the 3MF
+(`ThreeMFExport._pack`, which must stay free of DOM and State).
+
+**Tiles** (`UI.generateTiles`) share a datum measured on the finished grid (`gridOnly`) and one palette,
+replayed through a temporary in-memory `Project.active`. Anything a tile run changes on `State` must
+be in its `keep` list. **`Titles`** decides whether a typed title or the last search belongs to the
+current selection; name files and models through `Titles.place()`, not the inputs directly.
 
 **`DOCS`** (just above `Intro`) is the documentation for every setting: one entry per setting or
 family, keyed by control ids. It drives the hover tooltips (`Docs.initTips` tags each control and
