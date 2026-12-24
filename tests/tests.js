@@ -224,6 +224,18 @@ async function suite(only, report) {
     const kind = WaterDetection.TILE_SOURCES[0].kind;
     eq(kind('water_polygons', { kind: 'glacier' }), null, 'glacier'); eq(kind('water_polygons', { kind: 'water' }), 'still', 'lake');
   });
+  test('the model stays level however it is turned', async () => {
+    await build({}, {}); const P = Preview, up = () => { P._lastCam = null; P.updateCamera(); P.camera.updateMatrixWorld(); return P.camera.matrixWorld.elements; };
+    try {
+      for (let t = -3; t < 3; t += 0.7) for (const phi of [0.3, 0.9, 1.45]) { P.spherical.theta = t; P.spherical.phi = phi; ok(Math.abs(up()[2]) < 1e-6 && up()[6] > 0, `level at ${t}, ${phi}`); }
+      const go = f => { f(); P._move(performance.now() + 1000); P._tween = null; };
+      go(() => P.view({ theta: -Math.PI / 2, phi: 0 })); let e = up(); ok(e[0] > 0.999 && e[5] > 0.999, 'from above, east is right and north is up');
+      P.spherical.theta = -Math.PI / 2 + 0.2; const q = () => Math.round(P.spherical.theta * 180 / Math.PI);
+      go(() => P.turn(1)); eq(q(), -45, 'turn'); go(() => P.turn(-1)); eq(q(), -90, 'back'); go(() => P.turn(-1)); eq(q(), -135, 'and on');
+      P.turn(1); P.turn(1); P._move(performance.now() + 1000); eq(q(), -45, 'two quick turns add up');
+      P.spin(true); P._move(1000); const a = P.spherical.theta; P._move(1050); ok(P.spherical.theta < a, 'spins'); P.view({ phi: 1 }); ok(!P.spinning, 'a view button stops it');
+    } finally { P.fitView(); }
+  });
   test('printed view: quality and layer height are one setting', async () => {
     const seen = { ...PrintLook.state };
     try {

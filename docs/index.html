@@ -187,7 +187,11 @@ body.no-model #preview-canvas-wrap, body.no-model #ledger, body.no-model .vp-but
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px;
   background: var(--bg-deep); border: 1px solid var(--line-soft); border-radius: var(--radius);
 }
-#look-bar [hidden], body.no-model #look-bar { display: none; }
+#view-bar { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 5; display: flex; flex-direction: column; gap: 4px; }
+#view-bar .vp-btn.on { color: var(--accent); border-color: var(--accent); }
+#view-needle { transform-origin: 12px 12px; }
+#preview-canvas:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+body.no-model #view-bar, #look-bar [hidden], body.no-model #look-bar { display: none; }
 #look-bar select { width: auto; flex: none; height: 26px; padding-top: 0; padding-bottom: 0; font-size: 12px; }
 #look-bar input[type="range"] { width: 110px; flex: none; }
 #look-note { font-size: 11px; color: var(--warning); }
@@ -2023,7 +2027,16 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       </div>
       <div class="pane-body">
         <div id="model-progress" aria-hidden="true"></div>
-        <div id="preview-canvas-wrap"><canvas id="preview-canvas"></canvas></div>
+        <div id="preview-canvas-wrap"><canvas id="preview-canvas" tabindex="0" aria-label="3D model. Arrow keys turn and tilt it."></canvas></div>
+        <div id="view-bar" role="group" aria-label="Turn the model">
+          <button type="button" class="vp-btn" onclick="Preview.view({ theta: -Math.PI / 2 })" title="Put north at the back" aria-label="Put north at the back"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="view-needle"><path d="M12 3l4.5 9h-9z" fill="currentColor"/><path d="M12 21l4.5-9h-9z"/></g></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.turn(1)" title="Turn 45° clockwise" aria-label="Turn 45 degrees clockwise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.5-5.4M17 3v4h-4"/></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.turn(-1)" title="Turn 45° anticlockwise" aria-label="Turn 45 degrees anticlockwise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.5-5.4M7 3v4h4"/></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.view({ theta: -Math.PI / 2, phi: 0 })" title="From above, north up" aria-label="View from above, north up"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14"/><path d="M9 15l3-6 3 6"/></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.view({ phi: 0.9 })" title="At an angle" aria-label="View at an angle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4.5v7L12 20l-8-4.5v-7zM4 8.500l8 4.500 8-4.500M12 13v7"/></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.view({ phi: 1.45 })" title="From the side" aria-label="View from the side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4 18l5-8 3 4 3-6 5 10"/></svg></button>
+          <button type="button" class="vp-btn" onclick="Preview.spin()" title="Spin slowly" aria-label="Spin slowly" id="view-spin" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c0-2 3.600-3.500 8-3.500s8 1.500 8 3.500-3.600 3.500-8 3.500H8M10.500 12.500l-3 3 3 3"/></svg></button>
+        </div>
         <div id="look-bar" role="group" aria-label="Preview look">
           <div class="seg seg-compact" id="look-mode" role="group" aria-label="Surface">
             <button type="button" data-mode="smooth" onclick="PrintLook.set({ mode: 'smooth' })">Smooth</button>
@@ -3018,6 +3031,9 @@ const DOCS = [
       d: [ 'The bar over the model switches between Smooth and Printed. Quality lists Bambu Studio\'s presets for the P1S with a 0.4 mm nozzle, and is the same setting as Layer height, so the estimates and export follow it. Presets that share a layer height look the same here: High Quality mainly prints slower, and Strength adds walls and infill inside. The export sets the layer height only, so pick the preset itself in Studio.',
         'Window, Low sun and Gallery spot cast shadows, and the slider turns the light around the model. Low sun shows layer steps best. Shift-drag or right-drag to move the model, and scroll to zoom in on the lines.',
         'It is a guide, not a slice: seams, stringing and the slicer\'s exact paths are not shown, and neither is the Smooth slopes export option.' ] },
+    { key: 'view', ids: [], t: 'Turning the model',
+      s: 'Buttons beside the model turn it, look from above or the side, or spin it slowly.',
+      d: [ 'Drag to turn and tilt, or click the model and use the arrow keys. The turn buttons move 45° at a time and stop on compass directions. The needle points north; click it to put north at the back. Fit returns to the starting view.' ] },
     { key: 'layer-height', ids: ['layer-height'], t: 'Layer height',
       s: 'The layer height you will slice at. Filament changes happen per layer, so it drives the purge and time estimates.',
       d: [ 'A 0.08 mm print has 2.5× the filament changes of a 0.20 mm one, and lays the same plastic in 2.5× the passes. The time estimate counts both, at about 97 seconds a change, measured from a sliced P1S print. With "Include print settings" on, the export also writes this layer height into the Bambu project.' ] },
@@ -11892,7 +11908,12 @@ const Preview = {
   frameId: null,
   isDragging: false,
   prevMouse: { x: 0, y: 0 },
-  spherical: { theta: Math.PI / 4, phi: Math.PI / 3, radius: 250 },
+  // theta: where the camera stands around the model (-90° = south, so north is at the back).
+  // phi: down from straight overhead. HOME is the view Fit returns to.
+  HOME: { theta: -Math.PI / 2, phi: 0.9 },
+  spherical: { theta: -Math.PI / 2, phi: 0.9, radius: 250 },
+  _tween: null,
+  spinning: false,
   isFullscreen: false,
 
   init() {
@@ -11921,10 +11942,11 @@ const Preview = {
     canvas.addEventListener('mousedown', (e) => {
       this.isDragging = true;
       this._panning = e.button === 2 || e.shiftKey;
+      this.stop();
       this.prevMouse = { x: e.clientX, y: e.clientY };
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('mousemove', (e) => {
+    window.addEventListener('mousemove', (e) => {   // on the window, so a long drag can leave the model
       if (!this.isDragging) return;
       const dx = e.clientX - this.prevMouse.x;
       const dy = e.clientY - this.prevMouse.y;
@@ -11934,12 +11956,20 @@ const Preview = {
         return;
       }
       this.spherical.theta -= dx * 0.01;
-      this.spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, this.spherical.phi - dy * 0.01));
+      this.spherical.phi = this._tilt(this.spherical.phi - dy * 0.01);
       this.prevMouse = { x: e.clientX, y: e.clientY };
       this.invalidate();
     });
-    canvas.addEventListener('mouseup', () => this.isDragging = false);
-    canvas.addEventListener('mouseleave', () => this.isDragging = false);
+    window.addEventListener('mouseup', () => this.isDragging = false);
+    canvas.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const s = this.spherical, step = Math.PI / 36;
+      // Each arrow does what a drag that way does.
+      const go = { ArrowLeft: () => { s.theta += step; }, ArrowRight: () => { s.theta -= step; },
+        ArrowUp: () => { s.phi = this._tilt(s.phi + step); }, ArrowDown: () => { s.phi = this._tilt(s.phi - step); } }[e.key];
+      if (!go) return;
+      e.preventDefault(); this.stop(); go(); this.invalidate();
+    });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.spherical.radius = Math.max(20, Math.min(1000, this.spherical.radius + e.deltaY * 0.3));
@@ -11950,6 +11980,7 @@ const Preview = {
     canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
         this.isDragging = true;
+        this.stop();
         this.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       }
     });
@@ -11959,11 +11990,49 @@ const Preview = {
       const dx = e.touches[0].clientX - this.prevMouse.x;
       const dy = e.touches[0].clientY - this.prevMouse.y;
       this.spherical.theta -= dx * 0.01;
-      this.spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, this.spherical.phi - dy * 0.01));
+      this.spherical.phi = this._tilt(this.spherical.phi - dy * 0.01);
       this.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       this.invalidate();
     }, { passive: false });
     canvas.addEventListener('touchend', () => this.isDragging = false);
+  },
+
+  _tilt(phi) { return Math.max(0, Math.min(Math.PI - 0.1, phi)); },
+  stop() { this._tween = null; if (this.spinning) this.spin(false); },
+
+  // Turn to a view: { theta, phi } in radians, either left out to keep it. Takes the short way round.
+  view(to) {
+    this.stop();
+    const s = this.spherical, turn = to.theta == null ? 0 : Math.atan2(Math.sin(to.theta - s.theta), Math.cos(to.theta - s.theta));
+    const end = { theta: s.theta + turn, phi: to.phi == null ? s.phi : this._tilt(to.phi) };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) Object.assign(s, end);
+    else this._tween = { from: { theta: s.theta, phi: s.phi }, to: end, t0: performance.now() };
+    this.invalidate();
+  },
+  // One step of 45° round the model, landing on a compass direction. dir 1 = camera moves anticlockwise.
+  turn(dir) {
+    const q = Math.PI / 4, now = this._tween ? this._tween.to.theta : this.spherical.theta;
+    this.view({ theta: (dir > 0 ? Math.floor(now / q + 1.01) : Math.ceil(now / q - 1.01)) * q, phi: this._tween ? this._tween.to.phi : undefined });
+  },
+  spin(on = !this.spinning) {   // a turn already under way finishes first
+    this.spinning = on; this._spinT = 0;
+    const b = document.getElementById('view-spin');
+    if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    this.invalidate();
+  },
+  // Advance a turn or the spin by one frame.
+  _move(now) {
+    const s = this.spherical, w = this._tween;
+    if (w) {
+      const t = Math.max(0, Math.min(1, (now - w.t0) / 350)), k = 1 - (1 - t) ** 3;
+      s.theta = w.from.theta + (w.to.theta - w.from.theta) * k;
+      s.phi = w.from.phi + (w.to.phi - w.from.phi) * k;
+      if (t === 1) this._tween = null;
+    } else if (this.spinning) {
+      if (this._spinT) s.theta -= Math.min(0.1, (now - this._spinT) / 1000) * Math.PI / 10;   // 20 s a turn
+      this._spinT = now;
+    }
+    return !!this._tween || this.spinning;
   },
 
   // Slide the model under the camera, so a close look isn't limited to its centre. Fit re-centres it.
@@ -11989,6 +12058,10 @@ const Preview = {
       s.radius * Math.sin(s.phi) * Math.sin(s.theta),
       s.radius * Math.cos(s.phi)
     ).add(this.target);
+    // Up is measured along the orbit, so the model stays level and straight overhead works too.
+    this.camera.up.set(-Math.cos(s.phi) * Math.cos(s.theta), -Math.cos(s.phi) * Math.sin(s.theta), Math.sin(s.phi));
+    const needle = document.getElementById('view-needle');
+    if (needle) needle.style.transform = `rotate(${s.theta * 180 / Math.PI + 90}deg)`;
     this.camera.lookAt(this.target);
     return true;
   },
@@ -12064,7 +12137,8 @@ const Preview = {
   fitView() {
     if (!this._fitRadius) return;
     this._fitRadius = this._fitDistance();
-    this.spherical = { theta: Math.PI / 4, phi: Math.PI / 3, radius: this._fitRadius };
+    this.stop();
+    this.spherical = { ...this.HOME, radius: this._fitRadius };
     this.target.set(0, 0, 0);
     this._lastCam = null;
     this.invalidate();
@@ -12094,7 +12168,7 @@ const Preview = {
     if (!this.frameId) this.frameId = requestAnimationFrame(() => this.animate());
   },
   animate() {
-    const moved = this.updateCamera();
+    const going = this._move(performance.now()), moved = this.updateCamera() || going;
     if (moved) this._settle = 3;
     if (moved || this._settle > 0) {
       if (!moved) this._settle--;
