@@ -224,6 +224,30 @@ async function suite(only, report) {
     const kind = WaterDetection.TILE_SOURCES[0].kind;
     eq(kind('water_polygons', { kind: 'glacier' }), null, 'glacier'); eq(kind('water_polygons', { kind: 'water' }), 'still', 'lake');
   });
+  test('land cover is asked for the exact area, not one grown to a square', async () => {
+    const real = window.Image, fetchLc = saveFns.find(f => f[0] === Landcover)[2]; let src = '';
+    window.Image = class { set src(v) { src = v; setTimeout(() => this.onerror()); } };
+    try { await fetchLc.call(Landcover, L.latLngBounds([[42.86, -122.41], [43.26, -121.87]]), 64); } finally { window.Image = real; }
+    ok(/adjustAspectRatio=false/.test(src), src);
+  });
+  test('rivers start thin at their source', async () => {
+    const n = 400, c = document.createElement('canvas'); c.width = c.height = n;
+    const lineW = Object.assign(() => 8, { pxPerMm: 10 }), reach = WaterDetection.SOURCE_TAPER_MM;   // 0.8 mm wide
+    WaterDetection.SOURCE_TAPER_MM = 20;                   // full width after 200 px
+    const run = (lines, lake) => {
+      const x = c.getContext('2d'); x.clearRect(0, 0, n, n); x.strokeStyle = 'white';
+      const still = new Uint8ClampedArray(n * n * 4); if (lake) for (let i = 0; i < n * n; i++) if (i % n < 20) still[i * 4] = 255;
+      WaterDetection._strokeRivers(x, lines.map(l => ({ width: 8, whole: true, clip: null, ...l })), lineW, still, new Uint8ClampedArray(n * n * 4), n);
+      const d = x.getImageData(0, 0, n, n).data; return px => { let k = 0; for (let y = 0; y < n; y++) if (d[(y * n + px) * 4 + 3] > 128) k++; return k; };
+    };
+    // The mapped river comes in two tile pieces; the second starts in the buffer, upstream of the cut.
+    const cut = [{ pts: [[20, 200], [160, 200]], clip: [0, 0, 150, n] }, { pts: [[140, 200], [390, 200]], whole: false, clip: [150, 0, 250, n] }];
+    let w = run(cut); ok(w(30) <= 6 && w(30) >= 4, 'source ' + w(30)); ok(w(149) > w(30), 'widens'); ok(Math.abs(w(149) - w(152)) <= 1, 'no step at the tile edge'); eq(w(300), 8, 'downstream');
+    w = run(cut, true); eq(w(40), 8, 'out of a lake'); w = run([{ ...cut[0], whole: false }]); eq(w(40), 8, 'from outside the map');
+    // A thin tributary leaves the main river alone.
+    w = run([{ pts: [[-50, 200], [390, 200]] , whole: false }, { pts: [[150, 100], [200, 200]] }]); eq(w(190) > 8 && w(300), 8, 'main river past a tributary');
+    WaterDetection.SOURCE_TAPER_MM = reach;
+  });
   test('land below sea level is not water', async () => {
     const md = await build({ ground: (la, lo) => cone(la, lo) - 3000 });
     // Terrarium-style sea detection is off here because the map says there is no ocean.

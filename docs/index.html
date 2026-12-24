@@ -2951,7 +2951,7 @@ const DOCS = [
       d: [
         'The outline comes from OpenStreetMap vector tiles (VersaTiles, with OpenFreeMap as the fallback, and the Overpass API if both fail): the sea as drawn polygons, lake and river areas, and river and canal lines. Land-cover water adds what the map lacks, but only on gentle ground (Max slope).',
         'The coast is the map\'s coastline. Beaches, sand and offshore rocks stay land, and shore the map calls land is never printed below sea level, even where the elevation data carries ocean depths onto it. Tidal flats print as sea: the coastline is drawn at high tide, and neither tile service tells flats apart from other wetland.',
-        'Lakes are levelled to one surface. Rivers get a surface that only runs downhill (see River channel). Rivers drawn only as a line are printed at least ~0.8 mm wide so they stay continuous; streams are left out, since at print scale most would be wider than the stream. Paint mode can add or remove water by hand.',
+        'Lakes are levelled to one surface. Rivers get a surface that only runs downhill (see River channel). Rivers drawn only as a line are printed at least ~0.8 mm wide so they stay continuous, and one that begins inside your area starts about 0.5 mm wide at its source and widens over the first 40 mm; streams are left out, since at print scale most would be wider than the stream. Paint mode can add or remove water by hand.',
       ] },
     { key: 'water-depth', ids: ['water-depth'], t: 'Depth',
       s: 'In elevation color modes, how deep the water color goes below the surface, in mm.',
@@ -4643,10 +4643,13 @@ const Landcover = {
     try {
       showProgress('Fetching land cover…');
       const s = bounds.getSouth(), w = bounds.getWest(), n = bounds.getNorth(), e = bounds.getEast();
-      // exportImage bbox order is xmin,ymin,xmax,ymax = west,south,east,north.
+      // exportImage bbox order is xmin,ymin,xmax,ymax = west,south,east,north. The image is square
+      // but the box in degrees usually isn't (a circle never is), and by default the server grows
+      // the box to match, which squashed the land cover: at Crater Lake its water printed on the
+      // slopes north of the rim. adjustAspectRatio=false keeps the exact box.
       const url = this.LC_SERVICE
         + `?bbox=${w},${s},${e},${n}&bboxSR=4326&imageSR=4326`
-        + `&size=${resolution},${resolution}&format=png&f=image`
+        + `&size=${resolution},${resolution}&adjustAspectRatio=false&format=png&f=image`
         + (year ? `&time=${Date.UTC(year, 0, 1)},${Date.UTC(year, 11, 31, 23, 59, 59)}` : '');
       const img = await new Promise((resolve, reject) => {
         const im = new Image();
@@ -5039,7 +5042,7 @@ const WaterDetection = {
     const still = mk(), flow = mk(), ocean = mk(), shore = mk();
     const lngToX = lng => (lng - b.w) / (b.e - b.w) * resolution;
     const latToY = lat => (b.n - lat) / (b.n - b.s) * resolution;
-    const lineW = this._lineWidthPx(b, resolution);
+    const lineW = this._lineWidthPx(b, resolution), lines = [];
     for (let k = 0; k < tiles.length; k++) {
       const [z, x, y] = tiles[k], d = decoded[k], N = 2 ** z;
       const lonOf = fx => fx / N * 360 - 180;
@@ -5054,19 +5057,25 @@ const WaterDetection = {
         for (const f of L.features) {
           const kind = src.kind(layer, f.props || {});
           if (!kind || !f.rings.length) continue;
+          if (kind === 'line') {
+            if (f.type === 2) for (const r of f.rings) if (r.length > 1) {
+              const [ax, ay] = r[0];   // a line cut at the tile's edge starts in the buffer outside it
+              lines.push({ pts: r.map(P), width: lineW(null), whole: ax >= 0 && ay >= 0 && ax <= ext && ay <= ext, clip: [cx0, cy0, cx1 - cx0, cy1 - cy0] });
+            }
+            continue;
+          }
           const ctx = kind === 'ocean' ? ocean : kind === 'shore' ? shore : kind === 'still' ? still : flow;
           ctx.save();
           ctx.beginPath(); ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0); ctx.clip();
           ctx.beginPath();
           for (const r of f.rings) r.forEach((pt, i) => { const [qx, qy] = P(pt); if (i) ctx.lineTo(qx, qy); else ctx.moveTo(qx, qy); });
-          if (kind === 'line' && f.type === 2) {
-            ctx.lineWidth = lineW(null); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
-          } else if (f.type === 3) ctx.fill('evenodd');
+          if (f.type === 3) ctx.fill('evenodd');
           ctx.restore();
         }
       }
     }
     const sd = still.getImageData(0, 0, resolution, resolution).data;
+    this._strokeRivers(flow, lines, lineW, sd, flow.getImageData(0, 0, resolution, resolution).data, resolution);
     const fd = flow.getImageData(0, 0, resolution, resolution).data;
     const od = ocean.getImageData(0, 0, resolution, resolution).data;
     const hd = shore.getImageData(0, 0, resolution, resolution).data;
@@ -5093,10 +5102,84 @@ const WaterDetection = {
     const mPerPx = geoWm / resolution;
     const printMm = parseFloat(document.getElementById('print-size')?.value) || 150;
     const minM = 0.8 / (printMm / Math.max(geoWm, geoHm));
-    return (widthM, kind) => {
+    const f = (widthM, kind) => {
       const m = isFinite(widthM) && widthM > 0 && widthM < 5000 ? widthM : (kind === 'canal' ? 10 : 15);
       return Math.max(1.5, Math.max(m, minM) / mPerPx);
     };
+    f.pxPerMm = minM / 0.8 / mPerPx;
+    return f;
+  },
+
+  // Draw river centrelines, each starting thin at its source and reaching full width
+  // SOURCE_TAPER_MM downstream. A river that enters from outside the map, or leaves a lake or a
+  // mapped river area, is full width throughout.
+  // lines: [{ pts: [[x, y], …] in grid pixels, running downstream; width; whole: pts[0] is a real
+  // end of the mapped line, not a tile cut; clip: [x, y, w, h] or null }].
+  SOURCE_TAPER_MM: 40,
+  SOURCE_WIDTH_MM: 0.5,   // one 0.4 mm nozzle line
+  _strokeRivers(ctx, lines, lineW, still, flow, W) {
+    const reach = this.SOURCE_TAPER_MM * lineW.pxPerMm, thin = Math.max(1.5, this.SOURCE_WIDTH_MM * lineW.pxPerMm), TOUCH = 1.5;
+    for (const l of lines) {
+      l.at = [0]; l.box = [Infinity, Infinity, -Infinity, -Infinity];
+      l.pts.forEach(([x, y], i) => {
+        if (i) l.at.push(l.at[i - 1] + Math.hypot(x - l.pts[i - 1][0], y - l.pts[i - 1][1]));
+        l.box = [Math.min(l.box[0], x), Math.min(l.box[1], y), Math.max(l.box[2], x), Math.max(l.box[3], y)];
+      });
+    }
+    // Distance along `l` where it passes (x, y), or -1.
+    const along = (l, x, y) => {
+      if (x < l.box[0] - TOUCH || y < l.box[1] - TOUCH || x > l.box[2] + TOUCH || y > l.box[3] + TOUCH) return -1;
+      let best = TOUCH, at = -1;
+      for (let i = 1; i < l.pts.length; i++) {
+        const [ax, ay] = l.pts[i - 1], [bx, by] = l.pts[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
+        const d = Math.hypot(ax + t * dx - x, ay + t * dy - y);
+        if (d <= best) { best = d; at = l.at[i - 1] + t * Math.sqrt(L2); }
+      }
+      return at;
+    };
+    const wet = ([x, y]) => {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const px = Math.floor(x) + dx, py = Math.floor(y) + dy, i = (py * W + px) * 4;
+        if (px >= 0 && py >= 0 && px < W && py < W && (still[i] > 128 || flow[i] > 128)) return true;
+      }
+      return false;
+    };
+    // River length above each line's first point: the longest branch, or Infinity when unknown.
+    const above = l => {
+      if (l.up != null) return l.up;
+      l.up = -1;   // being worked out: a loop must not count itself
+      const [x, y] = l.pts[0];
+      let up = -1, joined = false;
+      if (wet(l.pts[0])) up = Infinity;
+      else for (const o of lines) {
+        if (o === l || up === Infinity) continue;
+        const at = along(o, x, y);
+        // Another line that starts here too is a neighbouring tile's copy, or the other side of an island.
+        if (at < 0 || (l.whole && Math.hypot(o.pts[0][0] - x, o.pts[0][1] - y) <= TOUCH)) continue;
+        joined = true;
+        const u = above(o); if (u >= 0) up = Math.max(up, u + at);
+      }
+      return l.up = up >= 0 ? up : l.whole && !joined ? 0 : Infinity;
+    };
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const l of lines) {
+      const up = above(l), w = d => Math.min(l.width, thin + (l.width - thin) * d / reach);
+      ctx.save();
+      if (l.clip) { ctx.beginPath(); ctx.rect(...l.clip); ctx.clip(); }
+      if (up >= reach || l.width <= thin) {
+        ctx.lineWidth = l.width; ctx.beginPath();
+        l.pts.forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+      } else for (let i = 1; i < l.pts.length; i++) {
+        const [ax, ay] = l.pts[i - 1], [bx, by] = l.pts[i], n = Math.max(1, Math.ceil((l.at[i] - l.at[i - 1]) / 3));
+        for (let k = 0; k < n; k++) {
+          ctx.lineWidth = w(up + l.at[i - 1] + (l.at[i] - l.at[i - 1]) * (k + 0.5) / n);
+          ctx.beginPath(); ctx.moveTo(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); ctx.lineTo(ax + (bx - ax) * (k + 1) / n, ay + (by - ay) * (k + 1) / n); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
   },
 
   async overpassDetect(bounds, resolution) {
@@ -5161,6 +5244,7 @@ const WaterDetection = {
     showProgress(`Rasterizing ${elements.length} water features…`);
 
     let dropped = 0;
+    const lines = [];
     for (const el of elements) {
       const tags = el.tags || {};
       // River and canal centrelines (terrain-following). Skip culverts and tunnels, which run
@@ -5169,14 +5253,7 @@ const WaterDetection = {
         if (tags.tunnel && tags.tunnel !== 'no') continue;
         if (tags.intermittent === 'yes' || tags.seasonal === 'yes') continue;
         if (!el.geometry || el.geometry.length < 2) continue;
-        flowCtx.save();
-        flowCtx.strokeStyle = 'white';
-        flowCtx.lineWidth = widthPx(tags);
-        flowCtx.lineCap = 'round'; flowCtx.lineJoin = 'round';
-        flowCtx.beginPath();
-        tracePath(flowCtx, el.geometry, false);
-        flowCtx.stroke();
-        flowCtx.restore();
+        lines.push({ pts: el.geometry.map(p => [lngToX(p.lon), latToY(p.lat)]), width: widthPx(tags), whole: true, clip: null });
         continue;
       }
       if (tags.natural !== 'water') continue;
@@ -5203,6 +5280,8 @@ const WaterDetection = {
     if (dropped) console.warn(`Water: ${dropped} unclosed multipolygon ring(s) skipped`);
 
     const sd = stillCtx.getImageData(0, 0, resolution, resolution).data;
+    flowCtx.strokeStyle = 'white';
+    this._strokeRivers(flowCtx, lines, lineW, sd, flowCtx.getImageData(0, 0, resolution, resolution).data, resolution);
     const fd = flowCtx.getImageData(0, 0, resolution, resolution).data;
     const lakeMask    = new Uint8Array(resolution * resolution);
     const flattenMask = new Uint8Array(resolution * resolution);
