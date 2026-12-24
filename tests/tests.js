@@ -224,6 +224,54 @@ async function suite(only, report) {
     const kind = WaterDetection.TILE_SOURCES[0].kind;
     eq(kind('water_polygons', { kind: 'glacier' }), null, 'glacier'); eq(kind('water_polygons', { kind: 'water' }), 'still', 'lake');
   });
+  test('printed view: quality and layer height are one setting', async () => {
+    const seen = { ...PrintLook.state };
+    try {
+      eq(PrintLook.PRESETS.length, 10, 'presets');
+      for (const p of PrintLook.PRESETS) {
+        PrintLook.set({ quality: p.id });
+        eq(parseFloat($('layer-height').value), p.h, p.name); eq($('look-quality').value, p.id, 'stays selected');
+      }
+      set({ 'layer-height': '0.12' }); $('layer-height').dispatchEvent(new Event('change'));
+      eq(PrintLook.preset().h, 0.12, 'follows the panel'); eq(PrintLook.uniforms.tpH.value, 0.12, 'drawn at');
+      ok($('cap-base').textContent.includes('0.12 mm'), 'base caption follows');
+      localStorage.setItem(PrintLook.KEY, JSON.stringify({ mode: 'x', light: 'toString', quality: 'gone', az: 'n' }));
+      PrintLook.init(); ok(PrintLook.LIGHTS[PrintLook.state.light] && PrintLook.preset(), 'bad saved values are ignored');
+    } finally { set({ 'layer-height': '0.2' }); PrintLook.set(seen); }
+  });
+  test('printed view: draws in every light, and smooth is unchanged', async () => {
+    const seen = { ...PrintLook.state }, R = Preview.renderer; ok(R, 'needs WebGL');
+    const px = () => {
+      Preview.updateCamera(); R.render(Preview.scene, Preview.camera);
+      const g = R.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, d = new Uint8Array(w * h * 4);
+      g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, d); return d;
+    };
+    const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) > 6) n++; return n; };
+    try {
+      PrintLook.set({ mode: 'smooth', light: 'workbench', quality: '20-std' }); await build({}, {}); Preview.resize();
+      const plain = px(); ok(!R.shadowMap.enabled, 'no shadows on the workbench');
+      PrintLook.set({ mode: 'printed' }); const std = px(); ok(differ(plain, std) > 500, 'layers show');
+      // A level surface has no slope direction, which once turned lakes black.
+      const quad = new THREE.Group(), geo = new THREE.PlaneBufferGeometry(400, 400);
+      const flat = new THREE.Mesh(geo, PrintLook.material('#2d6abf')); flat.userData.hex = '#2d6abf'; flat.position.z = 40; quad.add(flat);
+      Preview.scene.add(quad);
+      const d = px(), c = (d.length / 4 >> 1) * 4; Preview.scene.remove(quad);
+      ok(d[c + 2] > 90, `level ground keeps its colour: ${[...d.slice(c, c + 3)]}`);
+      await build({}, {}); PrintLook.set({ mode: 'printed' });
+      PrintLook.set({ quality: '28-draft' }); ok(differ(std, px()) > 500, 'quality changes the look');
+      let last = px();
+      for (const light of ['window', 'low', 'gallery']) { PrintLook.set({ light }); ok(R.shadowMap.enabled, light + ' casts shadows'); const now = px(); ok(differ(last, now) > 500, light + ' looks different'); last = now; }
+      PrintLook.set({ az: 90 }); ok(differ(last, px()) > 500, 'the light turns');
+      ok(R.info.programs.every(p => !p.diagnostics || p.diagnostics.runnable), 'shaders compile');
+      PrintLook.set({ mode: 'smooth', light: 'workbench' }); eq(differ(plain, px()), 0, 'smooth is back as it was');
+    } finally { PrintLook.set(seen); set({ 'layer-height': '0.2' }); }
+  });
+  test('printed view: controls work with no WebGL and no model', async () => {
+    const r = Preview.renderer, g = Preview.modelGroup, m = State.meshData, seen = { ...PrintLook.state };
+    Preview.renderer = null; Preview.modelGroup = null; State.meshData = null;
+    try { PrintLook.set({ mode: 'printed' }); PrintLook.set({ light: 'low' }); PrintLook.set({ quality: '08-hq' }); }
+    finally { Preview.renderer = r; Preview.modelGroup = g; State.meshData = m; PrintLook.set(seen); }
+  });
   test('land cover is asked for the exact area, not one grown to a square', async () => {
     const real = window.Image, fetchLc = saveFns.find(f => f[0] === Landcover)[2]; let src = '';
     window.Image = class { set src(v) { src = v; setTimeout(() => this.onerror()); } };

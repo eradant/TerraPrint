@@ -181,6 +181,17 @@ body.no-model #preview-canvas-wrap, body.no-model #ledger, body.no-model .vp-but
 }
 .vp-btn:hover { border-color: var(--text-4); background: rgba(255,255,255,0.03); color: var(--text); }
 
+/* Printed look and lighting, over the top of the model. */
+#look-bar {
+  position: absolute; left: 12px; top: 10px; z-index: 5; max-width: calc(100% - 24px); box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px;
+  background: var(--bg-deep); border: 1px solid var(--line-soft); border-radius: var(--radius);
+}
+#look-bar [hidden], body.no-model #look-bar { display: none; }
+#look-bar select { width: auto; flex: none; height: 26px; padding-top: 0; padding-bottom: 0; font-size: 12px; }
+#look-bar input[type="range"] { width: 110px; flex: none; }
+#look-note { font-size: 11px; color: var(--warning); }
+
 /* Filament ledger — the print consequence, always on screen. */
 #ledger {
   position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5;
@@ -1938,6 +1949,8 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
             <option value="0.12">0.12 mm</option>
             <option value="0.16">0.16 mm</option>
             <option value="0.2" selected>0.20 mm — standard</option>
+            <option value="0.24">0.24 mm — draft</option>
+            <option value="0.28">0.28 mm — extra draft</option>
           </select>
         </div>
         <div class="row" data-k="elevation dataset"><span class="row-label">Elevation data</span><span class="row-val">USGS 3DEP / Terrarium</span></div>
@@ -2011,6 +2024,16 @@ header#topbar { box-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 6px 16px -8px rgba(0,0,0,
       <div class="pane-body">
         <div id="model-progress" aria-hidden="true"></div>
         <div id="preview-canvas-wrap"><canvas id="preview-canvas"></canvas></div>
+        <div id="look-bar" role="group" aria-label="Preview look">
+          <div class="seg seg-compact" id="look-mode" role="group" aria-label="Surface">
+            <button type="button" data-mode="smooth" onclick="PrintLook.set({ mode: 'smooth' })">Smooth</button>
+            <button type="button" data-mode="printed" onclick="PrintLook.set({ mode: 'printed' })">Printed</button>
+          </div>
+          <select id="look-quality" aria-label="Print quality" onchange="PrintLook.set({ quality: this.value })" hidden></select>
+          <select id="look-light" aria-label="Lighting" onchange="PrintLook.set({ light: this.value })"></select>
+          <input type="range" id="look-az" min="0" max="355" step="5" value="315" aria-label="Light direction, degrees from north" oninput="PrintLook.set({ az: +this.value })" hidden>
+          <span id="look-note" role="status" hidden></span>
+        </div>
         <div id="model-empty">
           <div class="me-inner">
             <svg width="96" height="60" viewBox="0 0 96 60" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
@@ -2990,6 +3013,11 @@ const DOCS = [
     { key: 'bed-size', ids: ['bed-size'], t: 'Bed',
       s: 'Your printer\'s bed (square), in mm. Used to warn when a model won\'t fit.',
       d: [ 'The P1S and X1 are 256 mm. The Area group shows the margin left around the model.' ] },
+    { key: 'look', ids: ['look-mode', 'look-quality', 'look-light', 'look-az'], t: 'Printed view',
+      s: 'Shows the model with layer steps and print lines, at any Bambu Studio quality level and in different light.',
+      d: [ 'The bar over the model switches between Smooth and Printed. Quality lists Bambu Studio\'s presets for the P1S with a 0.4 mm nozzle, and is the same setting as Layer height, so the estimates and export follow it. Presets that share a layer height look the same here: High Quality mainly prints slower, and Strength adds walls and infill inside. The export sets the layer height only, so pick the preset itself in Studio.',
+        'Window, Low sun and Gallery spot cast shadows, and the slider turns the light around the model. Low sun shows layer steps best. Shift-drag or right-drag to move the model, and scroll to zoom in on the lines.',
+        'It is a guide, not a slice: seams, stringing and the slicer\'s exact paths are not shown, and neither is the Smooth slopes export option.' ] },
     { key: 'layer-height', ids: ['layer-height'], t: 'Layer height',
       s: 'The layer height you will slice at. Filament changes happen per layer, so it drives the purge and time estimates.',
       d: [ 'A 0.08 mm print has 2.5× the filament changes of a 0.20 mm one, and lays the same plastic in 2.5× the passes. The time estimate counts both, at about 97 seconds a change, measured from a sliced P1S print. With "Include print settings" on, the export also writes this layer height into the Bambu project.' ] },
@@ -11662,6 +11690,197 @@ const Poster = {
 };
 
 // ═══════════════════════════════════════════════
+//  PRINTED LOOK (layer lines and lighting for the 3D preview)
+// ═══════════════════════════════════════════════
+
+// Shades the model as it would come off the printer. The mesh is untouched: each pixel works out
+// which layer it is on and whether it shows that layer's flat top or its rounded edge. Anything
+// finer than a pixel fades out, so a zoomed-out model doesn't shimmer. Seams, stringing and the
+// slicer's own paths are not shown, and the outline stays that of the smooth mesh.
+const PrintLook = {
+  KEY: 'terraprint-look-v1',
+  // Bambu Studio's system presets for the P1S / X1C with a 0.4 mm nozzle: name, layer height and
+  // top-surface line width. All use a 0.2 mm first layer. Presets that share a height differ only in
+  // speed or in walls and infill, which don't show.
+  PRESETS: [
+    ['08-fine', '0.08 mm Extra Fine', 0.08, 0.42], ['08-hq', '0.08 mm High Quality', 0.08, 0.42],
+    ['12-fine', '0.12 mm Fine', 0.12, 0.42], ['12-hq', '0.12 mm High Quality', 0.12, 0.42],
+    ['16-opt', '0.16 mm Optimal', 0.16, 0.42], ['16-hq', '0.16 mm High Quality', 0.16, 0.42],
+    ['20-std', '0.20 mm Standard', 0.2, 0.42], ['20-str', '0.20 mm Strength', 0.2, 0.42],
+    ['24-draft', '0.24 mm Draft', 0.24, 0.45], ['28-draft', '0.28 mm Extra Draft', 0.28, 0.45],
+  ].map(([id, name, h, line]) => ({ id, name, h, line })),
+  // sky/ground/fill: soft light; key: the lamp's colour, strength and height above the horizon in degrees.
+  LIGHTS: {
+    workbench: { name: 'Workbench' },
+    window: { name: 'Window', sky: 0xe6eeff, ground: 0x6b6256, fill: 0.55, key: 0xfff6e8, power: 0.75, alt: 40, soft: 5 },
+    low: { name: 'Low sun', sky: 0xb4c4e6, ground: 0x4a4038, fill: 0.42, key: 0xffdcae, power: 1.25, alt: 16, soft: 2 },
+    gallery: { name: 'Gallery spot', sky: 0xfff4e6, ground: 0x2a2622, fill: 0.22, key: 0xfff0dc, power: 1.0, alt: 55, soft: 3, spot: true },
+  },
+  state: { mode: 'smooth', quality: '20-std', light: 'workbench', az: 315 },
+  uniforms: { tpH: { value: 0.2 }, tpW: { value: 0.42 } },   // shared by every part's material
+
+  preset() { return this.PRESETS.find(p => p.id === this.state.quality) || this.PRESETS[6]; },
+
+  init() {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) {}
+    if (o && typeof o === 'object') {
+      if (o.mode === 'printed') this.state.mode = o.mode;
+      if (Object.hasOwn(this.LIGHTS, o.light)) this.state.light = o.light;
+      if (this.PRESETS.some(p => p.id === o.quality)) this.state.quality = o.quality;
+      if (Number.isFinite(o.az)) this.state.az = ((o.az % 360) + 360) % 360;
+    }
+    const opts = a => a.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+    document.getElementById('look-quality').innerHTML = opts(this.PRESETS.map(p => [p.id, p.name]));
+    document.getElementById('look-light').innerHTML = opts(Object.entries(this.LIGHTS).map(([k, l]) => [k, l.name]));
+    this.syncHeight();
+    this.lights();
+  },
+
+  set(change) {
+    Object.assign(this.state, change);
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.state)); } catch (e) {}
+    if ('quality' in change) {
+      // One setting, two places: the estimate and the export read Layer height.
+      const el = document.getElementById('layer-height'), v = String(this.preset().h);
+      if (el.value !== v) { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+    if ('mode' in change) this.materials();
+    if ('light' in change || 'az' in change) this.lights();
+    this.render();
+  },
+
+  // Layer height changed in the panel, or was restored: follow it, keeping a preset that already matches.
+  syncHeight() {
+    const h = PrintEstimate.LAYER_H;
+    if (this.preset().h !== h) this.state.quality = (this.PRESETS.find(p => p.h === h) || this.PRESETS[6]).id;
+    this.render();
+  },
+
+  render() {
+    const s = this.state, p = this.preset(), printed = s.mode === 'printed';
+    this.uniforms.tpH.value = p.h; this.uniforms.tpW.value = p.line;
+    document.querySelectorAll('#look-mode button').forEach(b => {
+      const on = b.dataset.mode === s.mode;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
+    });
+    const q = document.getElementById('look-quality'), az = document.getElementById('look-az');
+    q.value = s.quality; q.hidden = !printed;
+    document.getElementById('look-light').value = s.light;
+    az.value = s.az; az.hidden = s.light === 'workbench'; az.style.setProperty('--pct', s.az / 3.6 + '%');
+    // A river channel is cut in layers, so it keeps the height it was generated with.
+    const r = State.meshData && State.riverStats, note = document.getElementById('look-note');
+    note.hidden = !(printed && r && r.lh && r.lh !== p.h);
+    if (!note.hidden) note.textContent = `River channels were cut for ${r.lh} mm layers. Regenerate to update them.`;
+    Preview.invalidate();
+  },
+
+  material(hex) {
+    const m = new THREE.MeshPhongMaterial({ color: new THREE.Color(hex), side: THREE.DoubleSide, flatShading: false });
+    m.shadowSide = THREE.BackSide;   // the parts are closed, so back faces cast clean shadows
+    if (this.state.mode !== 'printed') return m;
+    m.specular.setHex(0x1a1a1a); m.shininess = 14;
+    m.extensions = { derivatives: true };
+    m.customProgramCacheKey = () => 'terraprint-layers';
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, this.uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 tpP;\nvarying vec3 tpN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntpP = position;\ntpN = normal;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + this.GLSL)
+        .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * tpNormal());\ndiffuseColor.rgb *= tpShade;');
+    };
+    return m;
+  },
+
+  // Positions are model millimetres with z up from the plate.
+  GLSL: `
+    uniform mat3 normalMatrix;
+    uniform float tpH, tpW;
+    varying vec3 tpP;
+    varying vec3 tpN;
+    float tpShade;
+    // Length of layer edge (share r of each layer) crossed up to x.
+    float tpEdge(float x, float r) { return floor(x) * r + max(fract(x) - (1.0 - r), 0.0); }
+    vec3 tpNormal() {
+      vec3 dx = dFdx(tpP), dy = dFdy(tpP);
+      float u = tpP.z < 0.2 ? tpP.z / 0.2 - 1.0 : (tpP.z - 0.2) / tpH;   // layers above the first
+      float px = max(length(vec2(dx.z, dy.z)) / tpH, 1e-3);              // layers per pixel
+      float pxL = length(vec2(length(dx.xy), length(dy.xy))) / tpW;      // print lines per pixel
+      vec3 n = normalize(tpN), g = cross(dx, dy);
+      float gl = length(g);
+      g = gl > 0.0 ? g / gl : n;
+      if (dot(g, n) < 0.0) g = -g;
+      if (abs(g.z) < 0.05 || dot(g, n) < 0.6) n = g;   // walls: shared corners round the vertex normal
+      tpShade = 1.0;
+      if (n.z < -0.3) return n;
+      float sn = max(length(n.xy), 1e-4), cs = max(n.z, 0.0);
+      vec2 away = sn > 1e-3 ? n.xy / sn : vec2(1.0, 0.0);   // level ground faces no way in particular
+      float r = sn / (sn + cs);                        // share of the surface that is layer edge
+      float f = fract(u), layer = floor(u + 0.01);
+      float edge = clamp((tpEdge(u + px * 0.5, r) - tpEdge(u - px * 0.5, r)) / px, 0.0, 1.0);
+      // The edge of a layer: a rounded bead.
+      float q = clamp((f - (1.0 - r)) / r, 0.0, 1.0) - 0.5;
+      float qf = 1.0 - smoothstep(0.3, 0.8, px / r);
+      vec3 side = normalize(vec3(away, q * 1.7 * qf));
+      // The top of a layer: two walls that follow the edge, then diagonal lines that turn 90 degrees each layer.
+      float width = tpH * cs / sn, d = f / max(1.0 - r, 1e-3) * width;
+      vec2 across = mod(layer, 2.0) < 0.5 ? vec2(0.7071) : vec2(0.7071, -0.7071);
+      float c = dot(tpP.xy, across) / tpW;
+      if (d < tpW * 2.0) { across = -away; c = d / tpW; }
+      float lf = 1.0 - smoothstep(0.3, 0.8, pxL), t = fract(c) - 0.5;
+      vec3 top = normalize(vec3(across * t * 0.5 * lf, 1.0));
+      float shade = mix(1.0 - 0.14 * pow(abs(t * 2.0), 4.0) * lf, 1.0 - 0.3 * pow(abs(q * 2.0), 3.0) * qf, edge);
+      float keep = 1.0 - smoothstep(0.35, 0.9, px);
+      tpShade = mix(0.96, shade, keep);
+      return normalize(mix(n, mix(top, side, edge), keep));
+    }`,
+
+  materials() {
+    if (!Preview.modelGroup) return;
+    Preview.modelGroup.traverse(o => {
+      if (!o.material) return;
+      const old = o.material;
+      o.material = this.material(o.userData.hex); old.dispose();
+    });
+  },
+
+  // Build the lights for the chosen setup, sized to the model. Shadows are drawn once per change, not
+  // once per frame, so orbiting a large model stays smooth.
+  lights() {
+    if (!Preview.renderer) return;
+    if (this._rig) {
+      Preview.scene.remove(this._rig);
+      this._rig.traverse(o => { if (o.shadow && o.shadow.map) o.shadow.map.dispose(); });
+    }
+    const rig = this._rig = new THREE.Group(), L = this.LIGHTS[this.state.light], sm = Preview.renderer.shadowMap;
+    if (!L.key) {
+      const dir = new THREE.DirectionalLight(0xffffff, 0.8), dir2 = new THREE.DirectionalLight(0x8899cc, 0.3);
+      dir.position.set(100, 200, 150); dir2.position.set(-80, -100, 100);
+      rig.add(new THREE.AmbientLight(0xffffff, 0.4), dir, dir2);
+    } else {
+      const hemi = new THREE.HemisphereLight(L.sky, L.ground, L.fill);
+      hemi.position.set(0, 0, 1);
+      const R = (Preview._radius || 150) * 1.02, far = R * (L.spot ? 2.6 : 2), a = this.state.az * Math.PI / 180, t = L.alt * Math.PI / 180;
+      const key = L.spot ? new THREE.SpotLight(L.key, L.power, 0, Math.asin(1 / 2.6), 0.6) : new THREE.DirectionalLight(L.key, L.power);
+      key.position.set(Math.sin(a) * Math.cos(t) * far, Math.cos(a) * Math.cos(t) * far, Math.sin(t) * far);   // 0 = north
+      key.castShadow = true;
+      const sh = key.shadow, c = sh.camera, res = Math.min(4096, Preview.renderer.capabilities.maxTextureSize);
+      sh.mapSize.set(res, res); sh.radius = L.soft; sh.bias = -0.0006; sh.normalBias = 0.15;
+      c.near = far - R; c.far = far + R;
+      if (!L.spot) { c.left = c.bottom = -R; c.right = c.top = R; }
+      c.updateProjectionMatrix();
+      rig.add(hemi, key, key.target);
+    }
+    Preview.scene.add(rig);
+    sm.enabled = !!L.key; sm.type = THREE.PCFShadowMap; sm.autoUpdate = false; sm.needsUpdate = true;
+    if (Preview.modelGroup) Preview.modelGroup.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+    Preview.invalidate();
+  },
+};
+
+// ═══════════════════════════════════════════════
 //  3D PREVIEW (Three.js with simple orbit)
 // ═══════════════════════════════════════════════
 
@@ -11691,31 +11910,29 @@ const Preview = {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0f1114);   // --bg-well
 
+    this.target = new THREE.Vector3();
     this.camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.1, 5000);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setSize(wrap.clientWidth, wrap.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-    // Lights
-    const amb = new THREE.AmbientLight(0xffffff, 0.4);
-    this.scene.add(amb);
-    const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-    dir.position.set(100, 200, 150);
-    this.scene.add(dir);
-    const dir2 = new THREE.DirectionalLight(0x8899cc, 0.3);
-    dir2.position.set(-80, -100, 100);
-    this.scene.add(dir2);
-
     // Mouse controls
     canvas.addEventListener('mousedown', (e) => {
       this.isDragging = true;
+      this._panning = e.button === 2 || e.shiftKey;
       this.prevMouse = { x: e.clientX, y: e.clientY };
     });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('mousemove', (e) => {
       if (!this.isDragging) return;
       const dx = e.clientX - this.prevMouse.x;
       const dy = e.clientY - this.prevMouse.y;
+      if (this._panning) {
+        this.prevMouse = { x: e.clientX, y: e.clientY };
+        this.pan(dx, dy);
+        return;
+      }
       this.spherical.theta -= dx * 0.01;
       this.spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, this.spherical.phi - dy * 0.01));
       this.prevMouse = { x: e.clientX, y: e.clientY };
@@ -11749,6 +11966,16 @@ const Preview = {
     canvas.addEventListener('touchend', () => this.isDragging = false);
   },
 
+  // Slide the model under the camera, so a close look isn't limited to its centre. Fit re-centres it.
+  pan(dx, dy) {
+    const k = 2 * this.spherical.radius * Math.tan(this.camera.fov * Math.PI / 360) / this.renderer.domElement.clientHeight;
+    const e = this.camera.matrixWorld.elements, R = this._radius || 150;
+    this.target.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), -dx * k)
+      .addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), dy * k).clampLength(0, R);
+    this._lastCam = null;
+    this.invalidate();
+  },
+
   // Positions the camera from the spherical coords. Returns whether anything actually moved,
   // which is what lets animate() skip the draw on an idle frame.
   updateCamera() {
@@ -11761,8 +11988,8 @@ const Preview = {
       s.radius * Math.sin(s.phi) * Math.cos(s.theta),
       s.radius * Math.sin(s.phi) * Math.sin(s.theta),
       s.radius * Math.cos(s.phi)
-    );
-    this.camera.lookAt(this.target || new THREE.Vector3(0, 0, 0));
+    ).add(this.target);
+    this.camera.lookAt(this.target);
     return true;
   },
 
@@ -11793,9 +12020,9 @@ const Preview = {
       g.setAttribute('position', new THREE.BufferAttribute(v, 3));
       g.setIndex(new THREE.BufferAttribute(t, 1));
       g.computeVertexNormals();
-      group.add(new THREE.Mesh(g, new THREE.MeshPhongMaterial({
-        color: new THREE.Color(hex), side: THREE.DoubleSide, flatShading: false,
-      })));
+      const m = new THREE.Mesh(g, PrintLook.material(hex));
+      m.userData.hex = hex; m.castShadow = m.receiveShadow = true;
+      group.add(m);
     };
 
     try {
@@ -11808,10 +12035,12 @@ const Preview = {
     const box = new THREE.Box3().setFromObject(group);
     const ctr = box.getCenter(new THREE.Vector3());
     group.position.set(-ctr.x, -ctr.y, -ctr.z);
-    this.target = new THREE.Vector3(0, 0, 0);
+    if (!opts.keepView) this.target.set(0, 0, 0);
     this.scene.add(group);
 
     const size = box.getSize(new THREE.Vector3());
+    this._radius = size.length() / 2;
+    PrintLook.lights(); PrintLook.render();
     const maxDim = Math.max(size.x, size.y, size.z);
     this._fitBase = maxDim;
     this._fitRadius = this._fitDistance();
@@ -11836,6 +12065,8 @@ const Preview = {
     if (!this._fitRadius) return;
     this._fitRadius = this._fitDistance();
     this.spherical = { theta: Math.PI / 4, phi: Math.PI / 3, radius: this._fitRadius };
+    this.target.set(0, 0, 0);
+    this._lastCam = null;
     this.invalidate();
   },
 
@@ -11858,6 +12089,7 @@ const Preview = {
   // Anything that changes what the scene should look like calls this: a drag, a wheel, a resize,
   // a new mesh. It restarts the loop if it had parked.
   invalidate() {
+    if (!this.renderer) return;
     this._settle = 3;
     if (!this.frameId) this.frameId = requestAnimationFrame(() => this.animate());
   },
@@ -12184,7 +12416,7 @@ const UI = {
     set('base-val', base.toFixed(1));
     set('relief-boost-val', val('relief-boost', 0).toFixed(0));
     set('forest-texture-val', val('forest-texture', 0).toFixed(1));
-    set('cap-base', `${Math.round(base / 0.2)} layers at 0.2 mm`);
+    set('cap-base', `${Math.round(base / PrintEstimate.LAYER_H)} layers at ${PrintEstimate.LAYER_H} mm`);
 
     const margin = bed - ps;
     const quad = Quads.active();
@@ -12540,6 +12772,7 @@ const UI = {
       const lh = parseFloat(document.getElementById('layer-height')?.value) || 0.2;
       const elevScale = mmPerM * (parseFloat(document.getElementById('vert-exag').value) || 2);
       State.riverStats = !layers ? null : WaterDetection.riverSurface(elevationData, water.lakeMask, elevationData.oceanMask, water.flattenMask, layers * lh / elevScale);
+      if (State.riverStats) State.riverStats.lh = lh;
     }
 
     if (gridOnly) return { elevationData };
@@ -12880,6 +13113,7 @@ const UI = {
 
   // Re-run the print estimate after an Output change (layer height) without regenerating.
   refreshEstimate() {
+    PrintLook.syncHeight(); this.syncTray();
     if (!State.meshData) return;
     try { State.meshData.printEstimate = PrintEstimate.compute(State.meshData); } catch (e) { console.warn(e); }
     Ledger.render();
@@ -14869,6 +15103,7 @@ function initApp() {
   Settings.attach();
   Titles.attach();
   Filaments._count();
+  PrintLook.init();
   Project.init();        // after restore: an open project re-applies and locks its settings
   if (new URLSearchParams(location.search).has('bench')) setTimeout(() => Bench.open(), 400);
   Inspector.init();

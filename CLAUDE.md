@@ -79,7 +79,8 @@ Rough pipeline order:
    optional stepping/tiling; runs in a Web Worker via `MeshWorker`, see below), `MeshRepair`, `STLExport` (single-color single-object),
    `ThreeMFExport` (multi-color multi-object with per-band color overlap governed by
    `COLOR_OVERLAP_MM` / `CAP_BASE_OVERLAP_MM`).
-6. **UI + preview**: `Preview` (three.js scene), `UI` (panel wiring, generate/export handlers),
+6. **UI + preview**: `Preview` (three.js scene), `PrintLook` (the Printed view: layer lines drawn in the
+   material's shader, never in the mesh; Bambu presets tied to `#layer-height`; lighting setups), `UI` (panel wiring, generate/export handlers),
    `Paint` (water paint + color-correct modal), `Advanced.sync` (which color controls show).
 
 **`MeshWorker`** runs `MeshGen.generate` in a Web Worker built from the page's own inline
